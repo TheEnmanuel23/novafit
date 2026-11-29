@@ -698,15 +698,7 @@ export async function closeCashRegisterAction(input: {
       .eq('payment_status', 'paid')
       .or(`sale_date.gte.${session.opened_at},created_at.gte.${session.opened_at}`)
 
-    const shiftOwnerId = session.opened_by as string | null
     const sessionSales = (candidateSales || []).filter((s) => {
-      if (
-        shiftOwnerId &&
-        s.assigned_staff_id !== shiftOwnerId &&
-        s.created_by !== shiftOwnerId
-      ) {
-        return false
-      }
       const saleTime = new Date(s.sale_date).getTime()
       const createdTime = new Date(s.created_at).getTime()
       if (saleTime >= openedAtTime && saleTime <= nowTime) return true
@@ -738,13 +730,6 @@ export async function closeCashRegisterAction(input: {
       .or(`expense_date.gte.${session.opened_at},created_at.gte.${session.opened_at}`)
 
     const sessionExpenses = (candidateExpenses || []).filter((e) => {
-      if (
-        shiftOwnerId &&
-        e.assigned_staff_id !== shiftOwnerId &&
-        e.created_by !== shiftOwnerId
-      ) {
-        return false
-      }
       const expTime = new Date(e.expense_date).getTime()
       const createdTime = new Date(e.created_at).getTime()
       if (expTime >= openedAtTime && expTime <= nowTime) return true

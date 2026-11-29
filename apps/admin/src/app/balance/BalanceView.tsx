@@ -302,7 +302,6 @@ export function BalanceView({
 
     const openedAtTime = new Date(openCashSession.opened_at).getTime()
     const openedYMD = toTimezoneYYYYMMDD(openCashSession.opened_at, APP_TIMEZONE)
-    const shiftOwnerId = openCashSession.opened_by
     let cashSales = 0
     let otherSales = 0
     let cashExpenses = 0
@@ -310,13 +309,6 @@ export function BalanceView({
 
     for (const s of initialSales) {
       if (s.payment_status !== 'paid') continue
-      if (
-        shiftOwnerId &&
-        s.assigned_staff_id !== shiftOwnerId &&
-        s.created_by !== shiftOwnerId
-      ) {
-        continue
-      }
       const saleTime = new Date(s.sale_date).getTime()
       const createdTime = new Date(s.created_at).getTime()
       const belongsToShift =
@@ -336,13 +328,6 @@ export function BalanceView({
 
     for (const exp of initialExpenses) {
       if (exp.payment_status !== 'paid') continue
-      if (
-        shiftOwnerId &&
-        exp.assigned_staff_id !== shiftOwnerId &&
-        exp.created_by !== shiftOwnerId
-      ) {
-        continue
-      }
       const expTime = new Date(exp.expense_date).getTime()
       const createdTime = new Date(exp.created_at).getTime()
       const belongsToShift =
