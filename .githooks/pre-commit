@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# NovaFit Git Pre-Commit Hook — Deterministic Verification for Terminal & Chat Commits
+# Activated via `git config core.hooksPath .githooks` (auto-configured by npm `prepare`).
+
+set -uo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+REPO_ROOT="${REPO_ROOT}" python3 -c '
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+repo_root = Path(os.environ["REPO_ROOT"]).resolve()
+
+# Inspect staged files (Added, Copied, Modified, Renamed)
+diff_proc = subprocess.run(
+    ["git", "diff", "--cached", "--name-status", "--diff-filter=ACMR"],
+    cwd=repo_root,
+    capture_output=True,
+    text=True,
+)
+if diff_proc.returncode != 0:
+    sys.exit(0)
+
+staged_files = []
+added_files = set()
+for line in diff_proc.stdout.splitlines():
+    parts = line.split("\t")
+    if len(parts) < 2:
+        continue
+    status = parts[0].strip()
+    rel_path = parts[-1].strip()
+    if (repo_root / rel_path).is_file():
+        staged_files.append(rel_path)
+        if status.startswith("A"):
+            added_files.add(rel_path)
+
+if not staged_files:
+    sys.exit(0)
+
+ts_exts = (".ts", ".tsx")
+lint_exts = (".ts", ".tsx", ".js", ".jsx", ".mjs")
+
+packages_ts_changed = any(f.startswith("packages/") and f.endswith(ts_exts) for f in staged_files)
+ui_pkg_changed = any(f.startswith("packages/ui/") and f.endswith(ts_exts) for f in staged_files)
+admin_ts_changed = packages_ts_changed or any(f.startswith("apps/admin/") and f.endswith(ts_exts) for f in staged_files)
+member_ts_changed = packages_ts_changed or any(f.startswith("apps/member/") and f.endswith(ts_exts) for f in staged_files)
+
+admin_lint_files = [
+    f[len("apps/admin/"):]
+    for f in staged_files
+    if f.startswith("apps/admin/src/") and f.endswith(lint_exts)
+]
+member_lint_files = [
+    f[len("apps/member/"):]
+    for f in staged_files
+    if f.startswith("apps/member/src/") and f.endswith(lint_exts)
+]
+migration_files = [
+    f for f in staged_files if f.startswith("supabase/migrations/") and f.endswith(".sql")
+]
+added_app_components = [
+    f
+    for f in sorted(added_files)
+    if (f.startswith("apps/admin/src/components/") or f.startswith("apps/member/src/components/"))
+    and f.endswith(".tsx")
+]
+
+needs_checks = any([
+    packages_ts_changed,
+    admin_ts_changed,
+    member_ts_changed,
+    admin_lint_files,
+    member_lint_files,
+    migration_files,
+    added_app_components,
+])
+if not needs_checks:
+    sys.exit(0)
+
+print("\033[36m[NovaFit pre-commit]\033[0m Running verification checks on staged files...")
+
+errors = []
+tsc_bin = repo_root / "node_modules" / ".bin" / "tsc"
+eslint_bin = repo_root / "node_modules" / ".bin" / "eslint"
+
+# 1. TypeScript checks
+if packages_ts_changed and tsc_bin.exists() and (repo_root / "packages/ui/tsconfig.json").exists():
+    res = subprocess.run([str(tsc_bin), "-p", "packages/ui/tsconfig.json", "--noEmit"], cwd=repo_root, capture_output=True, text=True)
+    if res.returncode != 0:
+        errors.append(f"[tsc packages/ui]\n{(res.stdout + res.stderr).strip()}")
+
+if admin_ts_changed and tsc_bin.exists():
+    res = subprocess.run([str(tsc_bin), "-p", "apps/admin/tsconfig.json", "--noEmit"], cwd=repo_root, capture_output=True, text=True)
+    if res.returncode != 0:
+        errors.append(f"[tsc apps/admin]\n{(res.stdout + res.stderr).strip()}")
+
+if member_ts_changed and tsc_bin.exists():
+    res = subprocess.run([str(tsc_bin), "-p", "apps/member/tsconfig.json", "--noEmit"], cwd=repo_root, capture_output=True, text=True)
+    if res.returncode != 0:
+        errors.append(f"[tsc apps/member]\n{(res.stdout + res.stderr).strip()}")
+
+# 2. ESLint (--quiet: errors only)
+if admin_lint_files and eslint_bin.exists():
+    res = subprocess.run([str(eslint_bin), "--quiet", *admin_lint_files], cwd=repo_root / "apps/admin", capture_output=True, text=True)
+    if res.returncode != 0:
+        errors.append(f"[eslint apps/admin]\n{(res.stdout + res.stderr).strip()}")
+
+if member_lint_files and eslint_bin.exists():
+    res = subprocess.run([str(eslint_bin), "--quiet", *member_lint_files], cwd=repo_root / "apps/member", capture_output=True, text=True)
+    if res.returncode != 0:
+        errors.append(f"[eslint apps/member]\n{(res.stdout + res.stderr).strip()}")
+
+# 3. @novafit/ui Purity & Barrel Export Guard
+if ui_pkg_changed:
+    ui_src = repo_root / "packages" / "ui" / "src"
+    index_file = ui_src / "index.ts"
+    index_text = index_file.read_text(errors="ignore") if index_file.exists() else ""
+    forbidden_import_re = re.compile(
+        r"(?:from\s+|import\s*\(\s*)[\"'\''](?:next(?:/|$)|@/|apps/|@novafit/supabase/src/queries)",
+        re.MULTILINE,
+    )
+    for f in staged_files:
+        if not (f.startswith("packages/ui/src/") and f.endswith(ts_exts)):
+            continue
+        p = repo_root / f
+        src_text = p.read_text(errors="ignore")
+        if forbidden_import_re.search(src_text):
+            errors.append(
+                f"[@novafit/ui purity guard] {f} imports Next.js, app aliases (@/*), or DB query modules."
+            )
+        if p.name != "index.ts" and p.suffix == ".tsx":
+            stem = p.stem
+            export_re = re.compile(rf"[\"'\'']\./{re.escape(stem)}(?:\.tsx?)?[\"'\'']")
+            if not export_re.search(index_text):
+                errors.append(
+                    f"[@novafit/ui export guard] {f} is not re-exported in packages/ui/src/index.ts."
+                )
+
+# 4. Cross-App / @novafit/ui Duplicate Component Guard
+if added_app_components:
+    ui_existing = {p.name.lower(): f"packages/ui/src/{p.name}" for p in (repo_root / "packages/ui/src").glob("*.tsx")}
+    admin_existing = {p.name.lower(): f"apps/admin/src/components/{p.name}" for p in (repo_root / "apps/admin/src/components").glob("*.tsx")}
+    member_existing = {p.name.lower(): f"apps/member/src/components/{p.name}" for p in (repo_root / "apps/member/src/components").glob("*.tsx")}
+
+    for comp_rel in added_app_components:
+        fname_lower = Path(comp_rel).name.lower()
+        sibling_map = member_existing if comp_rel.startswith("apps/admin/") else admin_existing
+        if fname_lower in ui_existing:
+            errors.append(
+                f"[@novafit/ui duplicate guard] {comp_rel} duplicates {ui_existing[fname_lower]}. Share via @novafit/ui instead."
+            )
+        elif fname_lower in sibling_map:
+            errors.append(
+                f"[@novafit/ui duplicate guard] {comp_rel} duplicates {sibling_map[fname_lower]}. Extract to packages/ui/src/ (@novafit/ui)."
+            )
+
+# 5. Supabase SQL migration RLS check
+for mig in migration_files:
+    sql = (repo_root / mig).read_text(errors="ignore")
+    if re.search(r"\bCREATE\s+TABLE\b", sql, re.IGNORECASE) and not re.search(
+        r"\bENABLE\s+ROW\s+LEVEL\s+SECURITY\b", sql, re.IGNORECASE
+    ):
+        errors.append(f"[migration guard] {mig} contains CREATE TABLE without ENABLE ROW LEVEL SECURITY.")
+
+if errors:
+    print("\033[31m[NovaFit pre-commit] Commit blocked due to verification errors:\033[0m\n", file=sys.stderr)
+    print("\n\n".join(errors), file=sys.stderr)
+    sys.exit(1)
+
+print("\033[32m[NovaFit pre-commit] All checks passed!\033[0m")
+'

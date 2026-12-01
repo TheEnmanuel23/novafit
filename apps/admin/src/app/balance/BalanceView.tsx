@@ -19,6 +19,7 @@ import {
   updateSaleAction,
   deleteSaleAction,
   openCashRegisterAction,
+  updateOpenCashRegisterAction,
   closeCashRegisterAction,
   reopenCashRegisterAction,
 } from '@/app/actions/sales'
@@ -83,6 +84,7 @@ export function BalanceView({
   canCreateExpenses,
   canDeleteExpenses,
   canManageCash,
+  canEditCash,
   canReopenCash,
 }: {
   initialSales: SaleWithDetails[]
@@ -99,6 +101,7 @@ export function BalanceView({
   canCreateExpenses: boolean
   canDeleteExpenses: boolean
   canManageCash: boolean
+  canEditCash: boolean
   canReopenCash: boolean
 }) {
   const router = useRouter()
@@ -173,6 +176,13 @@ export function BalanceView({
   const [selectedCashSessionDetail, setSelectedCashSessionDetail] =
     useState<CashRegisterSessionWithDetails | null>(null)
   const [isConfirmingReopenCash, setIsConfirmingReopenCash] = useState(false)
+
+  // Edit Open Cash Register modal state
+  const [isEditCashModalOpen, setIsEditCashModalOpen] = useState(false)
+  const [editCashOpeningStr, setEditCashOpeningStr] = useState('0')
+  const [editCashNotes, setEditCashNotes] = useState('')
+  const [editCashOpenedById, setEditCashOpenedById] = useState('')
+  const [editCashError, setEditCashError] = useState<string | null>(null)
 
   // Helper to check if a YYYY-MM-DD falls within the active period filter
   const matchesActivePeriod = useMemo(() => {
@@ -302,7 +312,6 @@ export function BalanceView({
 
     const openedAtTime = new Date(openCashSession.opened_at).getTime()
     const openedYMD = toTimezoneYYYYMMDD(openCashSession.opened_at, APP_TIMEZONE)
-    const shiftOwnerId = openCashSession.opened_by
     let cashSales = 0
     let otherSales = 0
     let cashExpenses = 0
@@ -310,13 +319,6 @@ export function BalanceView({
 
     for (const s of initialSales) {
       if (s.payment_status !== 'paid') continue
-      if (
-        shiftOwnerId &&
-        s.assigned_staff_id !== shiftOwnerId &&
-        s.created_by !== shiftOwnerId
-      ) {
-        continue
-      }
       const saleTime = new Date(s.sale_date).getTime()
       const createdTime = new Date(s.created_at).getTime()
       const belongsToShift =
@@ -336,13 +338,6 @@ export function BalanceView({
 
     for (const exp of initialExpenses) {
       if (exp.payment_status !== 'paid') continue
-      if (
-        shiftOwnerId &&
-        exp.assigned_staff_id !== shiftOwnerId &&
-        exp.created_by !== shiftOwnerId
-      ) {
-        continue
-      }
       const expTime = new Date(exp.expense_date).getTime()
       const createdTime = new Date(exp.created_at).getTime()
       const belongsToShift =
@@ -622,6 +617,45 @@ export function BalanceView({
     })
   }
 
+  const openEditCashModal = (session: CashRegisterSessionWithDetails) => {
+    setEditCashError(null)
+    setEditCashOpeningStr(String(session.opening_amount ?? 0))
+    setEditCashNotes(session.notes || '')
+    setEditCashOpenedById(session.opened_by || '')
+    setSelectedCashSessionDetail(null)
+    setIsEditCashModalOpen(true)
+  }
+
+  const handleSaveOpenCashEdit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!openCashSession) return
+    setEditCashError(null)
+
+    const opening = parseFloat(editCashOpeningStr)
+    if (isNaN(opening) || opening < 0) {
+      setEditCashError('La base inicial debe ser un monto mayor o igual a 0.')
+      return
+    }
+
+    startCashTransition(async () => {
+      const res = await updateOpenCashRegisterAction({
+        sessionId: openCashSession.id,
+        openingAmount: opening,
+        notes: editCashNotes,
+        openedByStaffId: canViewFullBalance && editCashOpenedById ? editCashOpenedById : null,
+      })
+
+      if (res.error) {
+        setEditCashError(res.error)
+      } else {
+        setIsEditCashModalOpen(false)
+        setFeedbackMessage('¡Caja abierta actualizada correctamente!')
+        setTimeout(() => setFeedbackMessage(null), 3500)
+        router.refresh()
+      }
+    })
+  }
+
   const handleReopenCashRegister = (sessionId: string) => {
     setFeedbackError(null)
     startCashTransition(async () => {
@@ -719,7 +753,17 @@ export function BalanceView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center flex-wrap gap-2.5">
+          {openCashSession && canEditCash && (
+            <button
+              type="button"
+              onClick={() => openEditCashModal(openCashSession)}
+              className="btn !min-h-10 px-4 text-xs font-bold rounded-full bg-surface hover:bg-surface-hover text-foreground border border-border"
+            >
+              Editar caja
+            </button>
+          )}
+
           {canManageCash && (
             <>
               {openCashSession ? (
@@ -1380,18 +1424,31 @@ export function BalanceView({
                 </div>
               </div>
 
-              {canManageCash && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFeedbackError(null)
-                    setCountedCashStr(String(currentShiftMetrics.expectedCash))
-                    setIsCloseCashModalOpen(true)
-                  }}
-                  className="btn !min-h-10 px-5 text-xs font-bold rounded-xl bg-warning text-black hover:bg-warning/90 shrink-0"
-                >
-                  Realizar cierre de caja
-                </button>
+              {(canManageCash || canEditCash) && (
+                <div className="flex items-center flex-wrap gap-2 shrink-0">
+                  {canEditCash && (
+                    <button
+                      type="button"
+                      onClick={() => openEditCashModal(openCashSession)}
+                      className="btn !min-h-10 px-4 text-xs font-bold rounded-xl bg-surface hover:bg-surface-hover text-foreground border border-border"
+                    >
+                      Editar caja
+                    </button>
+                  )}
+                  {canManageCash && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFeedbackError(null)
+                        setCountedCashStr(String(currentShiftMetrics.expectedCash))
+                        setIsCloseCashModalOpen(true)
+                      }}
+                      className="btn !min-h-10 px-5 text-xs font-bold rounded-xl bg-warning text-black hover:bg-warning/90"
+                    >
+                      Realizar cierre de caja
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -1632,6 +1689,131 @@ export function BalanceView({
         </div>
       )}
 
+      {/* ─── MODAL: EDITAR CAJA ABIERTA ─── */}
+      {isEditCashModalOpen && openCashSession && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-cash-title"
+        >
+          <div className="bg-[#12131c] border border-border w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl shadow-2xl p-6 flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div>
+                <h2 id="edit-cash-title" className="text-lg font-bold">
+                  Editar caja abierta
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Abierta el {formatTreintaDateTime(openCashSession.opened_at)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditCashModalOpen(false)}
+                className="text-muted-foreground hover:text-white p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            {editCashError && (
+              <div className="bg-error/15 border border-error/30 text-error px-3.5 py-2.5 rounded-xl text-xs font-medium">
+                {editCashError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveOpenCashEdit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="edit_opening_cash" className="text-sm font-semibold">
+                  Base inicial en efectivo (C$) *
+                </label>
+                <div className="relative flex items-center">
+                  <span className="absolute left-4 text-base font-bold text-muted-foreground">
+                    C$
+                  </span>
+                  <input
+                    id="edit_opening_cash"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    required
+                    value={editCashOpeningStr}
+                    onChange={(e) => setEditCashOpeningStr(e.target.value)}
+                    className="input pl-11 text-lg font-bold tabular-nums"
+                  />
+                </div>
+                <div className="flex justify-between text-xs mt-1 px-1">
+                  <span className="text-muted-foreground">
+                    Nuevo efectivo esperado en caja:
+                  </span>
+                  <strong className="text-accent tabular-nums">
+                    C$
+                    {formatMoney(
+                      Math.max(0, parseFloat(editCashOpeningStr) || 0) +
+                        currentShiftMetrics.cashSales -
+                        currentShiftMetrics.cashExpenses
+                    )}
+                  </strong>
+                </div>
+              </div>
+
+              {canViewFullBalance && staffList.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="edit_cash_opened_by" className="text-sm font-semibold">
+                    Responsable del turno
+                  </label>
+                  <select
+                    id="edit_cash_opened_by"
+                    value={editCashOpenedById}
+                    onChange={(e) => setEditCashOpenedById(e.target.value)}
+                    className="input text-sm cursor-pointer"
+                  >
+                    {staffList.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="edit_cash_notes" className="text-sm font-semibold">
+                  Notas (Opcional)
+                </label>
+                <textarea
+                  id="edit_cash_notes"
+                  rows={2}
+                  value={editCashNotes}
+                  onChange={(e) => setEditCashNotes(e.target.value)}
+                  placeholder="Observaciones sobre la apertura o ajuste..."
+                  className="input min-h-[70px] py-2.5 text-sm resize-y"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isCashPending}
+                  onClick={() => setIsEditCashModalOpen(false)}
+                  className="btn btn-ghost flex-1 rounded-xl"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCashPending}
+                  className="btn btn-primary flex-1 rounded-xl shadow-lg shadow-accent/25"
+                >
+                  {isCashPending ? 'Guardando...' : 'Guardar cambios'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ─── MODAL: CERRAR CAJA ─── */}
       {isCloseCashModalOpen && openCashSession && (
         <div
@@ -1852,37 +2034,62 @@ export function BalanceView({
                   C${formatMoney(selectedCashSessionDetail.opening_amount)}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Ventas en efectivo:</span>
-                <span className="font-bold text-success">
-                  +C${formatMoney(selectedCashSessionDetail.cash_sales_total)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Gastos en efectivo:</span>
-                <span className="font-bold text-error">
-                  -C${formatMoney(selectedCashSessionDetail.cash_expenses_total ?? 0)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Ventas otros medios:</span>
-                <span className="font-bold">
-                  C${formatMoney(selectedCashSessionDetail.other_sales_total)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Total ventas del turno:</span>
-                <span className="font-bold">
-                  C${formatMoney(selectedCashSessionDetail.total_sales)}
-                </span>
-              </div>
-              <div className="h-px bg-border my-1" />
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Efectivo esperado:</span>
-                <span className="font-bold">
-                  C${formatMoney(selectedCashSessionDetail.expected_cash_amount)}
-                </span>
-              </div>
+              {(() => {
+                const isLiveOpenDetail =
+                  selectedCashSessionDetail.status === 'open' &&
+                  openCashSession?.id === selectedCashSessionDetail.id
+                const detailCashSales = isLiveOpenDetail
+                  ? currentShiftMetrics.cashSales
+                  : selectedCashSessionDetail.cash_sales_total
+                const detailCashExpenses = isLiveOpenDetail
+                  ? currentShiftMetrics.cashExpenses
+                  : (selectedCashSessionDetail.cash_expenses_total ?? 0)
+                const detailOtherSales = isLiveOpenDetail
+                  ? currentShiftMetrics.otherSales
+                  : selectedCashSessionDetail.other_sales_total
+                const detailTotalSales = isLiveOpenDetail
+                  ? currentShiftMetrics.totalSales
+                  : selectedCashSessionDetail.total_sales
+                const detailExpectedCash = isLiveOpenDetail
+                  ? currentShiftMetrics.expectedCash
+                  : selectedCashSessionDetail.expected_cash_amount
+
+                return (
+                  <>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Ventas en efectivo:</span>
+                      <span className="font-bold text-success tabular-nums">
+                        +C${formatMoney(detailCashSales)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Gastos en efectivo:</span>
+                      <span className="font-bold text-error tabular-nums">
+                        -C${formatMoney(detailCashExpenses)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Ventas otros medios:</span>
+                      <span className="font-bold tabular-nums">
+                        C${formatMoney(detailOtherSales)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Total ventas del turno:</span>
+                      <span className="font-bold tabular-nums">
+                        C${formatMoney(detailTotalSales)}
+                      </span>
+                    </div>
+                    <div className="h-px bg-border my-1" />
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Efectivo esperado:</span>
+                      <span className="font-bold tabular-nums">
+                        C${formatMoney(detailExpectedCash)}
+                      </span>
+                    </div>
+                  </>
+                )
+              })()}
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Efectivo contado:</span>
                 <span className="font-bold">
@@ -1953,7 +2160,19 @@ export function BalanceView({
                     </p>
                   )}
                 <div className="flex items-center justify-between gap-2">
-                  <div>
+                  <div className="flex items-center gap-2">
+                    {selectedCashSessionDetail.status === 'open' &&
+                      canEditCash &&
+                      openCashSession &&
+                      openCashSession.id === selectedCashSessionDetail.id && (
+                        <button
+                          type="button"
+                          onClick={() => openEditCashModal(openCashSession)}
+                          className="btn btn-primary !min-h-10 px-4 text-xs rounded-xl"
+                        >
+                          Editar caja
+                        </button>
+                      )}
                     {selectedCashSessionDetail.status === 'closed' &&
                       canReopenCash &&
                       !openCashSession &&

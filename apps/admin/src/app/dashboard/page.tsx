@@ -35,7 +35,12 @@ export default async function DashboardPage() {
       (await hasRole(staff, 'delete_expenses'))
     : false
   const canViewBalance = staff ? isGlobal || (await hasRole(staff, 'view_balance')) : false
-  const canManageCash = staff ? isGlobal || (await hasRole(staff, 'manage_cash_register')) : false
+  const canManageCash = staff
+    ? isGlobal ||
+      (await hasRole(staff, 'manage_cash_register')) ||
+      (await hasRole(staff, 'edit_cash_register')) ||
+      (await hasRole(staff, 'reopen_cash_register'))
+    : false
   const canAccessBalance = canViewBalance || canManageCash
 
   // Staff with no admin roles are kiosk-only — send them straight to /checkin

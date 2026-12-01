@@ -11,7 +11,19 @@ import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
 import { revalidatePath } from 'next/cache'
 import type { RoleName, SalePaymentStatus, SaleType } from '@novafit/types'
 
-async function requireSalesPermission(supabase: any, requiredRoles: RoleName[]) {
+function extractPaymentMethodKey(pm: unknown): string {
+  if (!pm || typeof pm !== 'object') return 'cash'
+  if (Array.isArray(pm)) {
+    const first = pm[0] as { key?: string } | undefined
+    return first?.key || 'cash'
+  }
+  return (pm as { key?: string }).key || 'cash'
+}
+
+async function requireSalesPermission(
+  supabase: Awaited<ReturnType<typeof createServerClient>>,
+  requiredRoles: RoleName[]
+) {
   const staff = await getCurrentStaff(supabase)
   if (!staff) {
     throw new Error('No autenticado.')
@@ -271,9 +283,12 @@ export async function createSaleAction(input: CreateSaleInput) {
     revalidatePath('/dashboard')
 
     return { success: true, saleId: sale.id }
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[SalesAction:createSale] Unexpected error:', err)
-    return { error: err.message || 'Error inesperado al registrar la venta.' }
+    return {
+      error:
+        err instanceof Error ? err.message : 'Error inesperado al registrar la venta.',
+    }
   }
 }
 
@@ -552,8 +567,11 @@ export async function deleteSaleAction(saleId: string, restoreStock: boolean = t
     revalidatePath('/balance')
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (err: any) {
-    return { error: err.message || 'Error inesperado al eliminar la venta.' }
+  } catch (err: unknown) {
+    return {
+      error:
+        err instanceof Error ? err.message : 'Error inesperado al eliminar la venta.',
+    }
   }
 }
 
@@ -579,8 +597,11 @@ export async function markSaleAsPaidAction(saleId: string) {
     revalidatePath('/sales')
     revalidatePath('/dashboard')
     return { success: true }
-  } catch (err: any) {
-    return { error: err.message || 'Error inesperado al actualizar la venta.' }
+  } catch (err: unknown) {
+    return {
+      error:
+        err instanceof Error ? err.message : 'Error inesperado al actualizar la venta.',
+    }
   }
 }
 
@@ -631,8 +652,11 @@ export async function openCashRegisterAction(openingAmount: number, notes?: stri
 
     revalidatePath('/balance')
     return { success: true, session: data }
-  } catch (err: any) {
-    return { error: err.message || 'Error inesperado al abrir la caja.' }
+  } catch (err: unknown) {
+    return {
+      error:
+        err instanceof Error ? err.message : 'Error inesperado al abrir la caja.',
+    }
   }
 }
 
@@ -698,15 +722,7 @@ export async function closeCashRegisterAction(input: {
       .eq('payment_status', 'paid')
       .or(`sale_date.gte.${session.opened_at},created_at.gte.${session.opened_at}`)
 
-    const shiftOwnerId = session.opened_by as string | null
     const sessionSales = (candidateSales || []).filter((s) => {
-      if (
-        shiftOwnerId &&
-        s.assigned_staff_id !== shiftOwnerId &&
-        s.created_by !== shiftOwnerId
-      ) {
-        return false
-      }
       const saleTime = new Date(s.sale_date).getTime()
       const createdTime = new Date(s.created_at).getTime()
       if (saleTime >= openedAtTime && saleTime <= nowTime) return true
@@ -738,13 +754,6 @@ export async function closeCashRegisterAction(input: {
       .or(`expense_date.gte.${session.opened_at},created_at.gte.${session.opened_at}`)
 
     const sessionExpenses = (candidateExpenses || []).filter((e) => {
-      if (
-        shiftOwnerId &&
-        e.assigned_staff_id !== shiftOwnerId &&
-        e.created_by !== shiftOwnerId
-      ) {
-        return false
-      }
       const expTime = new Date(e.expense_date).getTime()
       const createdTime = new Date(e.created_at).getTime()
       if (expTime >= openedAtTime && expTime <= nowTime) return true
@@ -760,7 +769,7 @@ export async function closeCashRegisterAction(input: {
 
     for (const s of sessionSales || []) {
       const amt = Number(s.total ?? 0)
-      const pmKey = (s.payment_method as any)?.key || 'cash'
+      const pmKey = extractPaymentMethodKey(s.payment_method)
       if (pmKey === 'cash') {
         cashSalesTotal += amt
       } else {
@@ -773,7 +782,7 @@ export async function closeCashRegisterAction(input: {
 
     for (const e of sessionExpenses || []) {
       const amt = Number(e.total ?? 0)
-      const pmKey = (e.payment_method as any)?.key || 'cash'
+      const pmKey = extractPaymentMethodKey(e.payment_method)
       if (pmKey === 'cash') {
         cashExpensesTotal += amt
       } else {
@@ -821,8 +830,90 @@ export async function closeCashRegisterAction(input: {
     revalidatePath('/balance')
     revalidatePath('/sales')
     return { success: true }
-  } catch (err: any) {
-    return { error: err.message || 'Error inesperado al cerrar la caja.' }
+  } catch (err: unknown) {
+    return {
+      error:
+        err instanceof Error ? err.message : 'Error inesperado al cerrar la caja.',
+    }
+  }
+}
+
+export async function updateOpenCashRegisterAction(input: {
+  sessionId: string
+  openingAmount: number
+  notes?: string
+  openedByStaffId?: string | null
+}) {
+  const supabase = await createServerClient()
+
+  try {
+    const currentStaff = await requireSalesPermission(supabase, ['edit_cash_register'])
+
+    const safeOpening = Number(input.openingAmount)
+    if (isNaN(safeOpening) || safeOpening < 0) {
+      return { error: 'La base inicial debe ser un monto mayor o igual a 0.' }
+    }
+
+    const { data: session, error: fetchErr } = await supabase
+      .from('cash_register_sessions')
+      .select('id, status, opened_by, cash_sales_total, cash_expenses_total')
+      .eq('id', input.sessionId)
+      .maybeSingle()
+
+    if (fetchErr || !session) {
+      return { error: 'No se encontró la sesión de caja.' }
+    }
+
+    if (session.status !== 'open') {
+      return { error: 'Solo se puede editar una sesión de caja que esté abierta.' }
+    }
+
+    const isGlobal = await isGlobalAdmin(currentStaff)
+    const canEditAnyShift = isGlobal || (await hasRole(currentStaff, 'view_balance'))
+    if (!canEditAnyShift && session.opened_by && session.opened_by !== currentStaff.id) {
+      return {
+        error: 'Solo puedes editar tu propio turno de caja abierto.',
+      }
+    }
+
+    const nextOpenedBy =
+      canEditAnyShift && input.openedByStaffId
+        ? input.openedByStaffId
+        : session.opened_by
+
+    const nextExpectedCash = Number(
+      (
+        safeOpening +
+        Number(session.cash_sales_total ?? 0) -
+        Number(session.cash_expenses_total ?? 0)
+      ).toFixed(2)
+    )
+
+    const { error: updateErr } = await supabase
+      .from('cash_register_sessions')
+      .update({
+        opening_amount: Number(safeOpening.toFixed(2)),
+        expected_cash_amount: nextExpectedCash,
+        notes: input.notes?.trim() || null,
+        opened_by: nextOpenedBy,
+        updated_by: currentStaff.id,
+      })
+      .eq('id', session.id)
+
+    if (updateErr) {
+      return { error: 'Error al actualizar la caja abierta: ' + updateErr.message }
+    }
+
+    revalidatePath('/balance')
+    revalidatePath('/sales')
+    return { success: true }
+  } catch (err: unknown) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Error inesperado al editar la caja abierta.',
+    }
   }
 }
 
