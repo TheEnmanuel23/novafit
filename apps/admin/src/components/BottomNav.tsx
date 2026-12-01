@@ -24,7 +24,11 @@ export async function BottomNav({ currentPath }: { currentPath: string }) {
     (await hasRole(staff, 'create_sales')) ||
     (await hasRole(staff, 'delete_sales'))
   const canViewBalance = isGlobal || (await hasRole(staff, 'view_balance'))
-  const canManageCash = isGlobal || (await hasRole(staff, 'manage_cash_register'))
+  const canManageCash =
+    isGlobal ||
+    (await hasRole(staff, 'manage_cash_register')) ||
+    (await hasRole(staff, 'edit_cash_register')) ||
+    (await hasRole(staff, 'reopen_cash_register'))
   const canAccessBalance = canViewBalance || canManageCash
   const isKioskOnly =
     !isGlobal &&

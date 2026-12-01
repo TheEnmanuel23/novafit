@@ -30,9 +30,10 @@ export default async function BalancePage() {
   const isGlobal = await isGlobalAdmin(staff)
   const canViewFullBalance = isGlobal || (await hasRole(staff, 'view_balance'))
   const canManageCash = isGlobal || (await hasRole(staff, 'manage_cash_register'))
+  const canEditCash = isGlobal || (await hasRole(staff, 'edit_cash_register'))
   const canReopenCash = isGlobal || (await hasRole(staff, 'reopen_cash_register'))
 
-  if (!canViewFullBalance && !canManageCash) {
+  if (!canViewFullBalance && !canManageCash && !canEditCash && !canReopenCash) {
     redirect('/dashboard')
   }
 
@@ -130,6 +131,7 @@ export default async function BalancePage() {
           canCreateExpenses={canCreateExpenses}
           canDeleteExpenses={canDeleteExpenses}
           canManageCash={canManageCash}
+          canEditCash={canEditCash}
           canReopenCash={canReopenCash}
         />
       </div>

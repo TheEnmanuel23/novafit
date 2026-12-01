@@ -102,6 +102,7 @@ export type RoleName =
   | 'delete_expenses'
   | 'view_balance'
   | 'manage_cash_register'
+  | 'edit_cash_register'
   | 'reopen_cash_register';
 
 export interface Role {
