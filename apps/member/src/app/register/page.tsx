@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState, useEffect } from 'react'
+import { Suspense, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -22,10 +22,13 @@ function RegisterForm() {
   const [success, setSuccess] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEffect(() => {
-    const paramName = searchParams.get('name')
+  // Re-sync the editable name if the `name` URL param changes while mounted
+  const paramName = searchParams.get('name')
+  const [syncedParamName, setSyncedParamName] = useState(paramName)
+  if (paramName !== syncedParamName) {
+    setSyncedParamName(paramName)
     if (paramName !== null) setName(paramName)
-  }, [searchParams])
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -71,13 +74,10 @@ function RegisterForm() {
 
   return (
     <div className="min-h-screen bg-gradient-radial flex flex-col justify-between items-center p-6 relative overflow-hidden">
-      {/* Decorative background elements */}
-      <div className="absolute top-[5%] right-[-10%] w-[60%] h-[40%] bg-accent/20 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-[10%] left-[-20%] w-[70%] h-[50%] bg-success/10 rounded-full blur-[120px] pointer-events-none"></div>
 
       {/* Brand Header */}
       <div className="w-full max-w-sm mt-6 mb-6 animate-in slide-in-from-top-8 fade-in duration-700 flex flex-col items-center text-center">
-        <div className="w-20 h-20 rounded-2xl bg-white p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.5)] border border-white/20 mb-3 overflow-hidden flex items-center justify-center">
+        <div className="w-20 h-20 rounded-2xl bg-white p-1.5 shadow-sm border border-ink/20 mb-3 overflow-hidden flex items-center justify-center">
           <Image
             src="/novafit-logo.jpg"
             alt="NovaFit Logo"
@@ -87,17 +87,16 @@ function RegisterForm() {
             priority
           />
         </div>
-        <h1 className="text-3xl font-black tracking-tight text-white">NovaFit</h1>
-        <p className="text-muted-foreground text-sm mt-0.5">Tu salud, a otro nivel.</p>
+        <h1 className="text-3xl display text-ink leading-none">NOVA FIT</h1>
+        <p className="label-mono mt-2">Tu salud, a otro nivel</p>
       </div>
 
       {/* Registration Card */}
       <div className="w-full max-w-sm flex-1 flex flex-col justify-center animate-in zoom-in-95 fade-in duration-700 delay-150">
-        <div className="glass-strong p-7 rounded-[32px] shadow-2xl relative overflow-hidden border-white/10">
-          <div className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none"></div>
+        <div className="glass-strong p-7 rounded-[20px] relative overflow-hidden">
 
           <div className="relative z-10 mb-6">
-            <h2 className="text-2xl font-bold text-white">Activa tu cuenta</h2>
+            <h2 className="text-2xl display text-ink leading-tight">Activa tu cuenta</h2>
             <p className="text-xs text-muted-foreground mt-1">
               Confirma tu nombre y crea tu contraseña para ingresar a la app.
             </p>
@@ -109,16 +108,16 @@ function RegisterForm() {
                 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">¡Cuenta activada!</h3>
+                <h3 className="text-xl font-bold text-ink">¡Cuenta activada!</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Hola <span className="text-white font-semibold">{name.trim()}</span>, tu usuario{' '}
+                  Hola <span className="text-ink font-semibold">{name.trim()}</span>, tu usuario{' '}
                   <span className="text-accent font-mono font-semibold">{id || 'NovaFit'}</span> está listo para usarse.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => router.push(loginHref)}
-                className="btn w-full h-14 rounded-2xl mt-2 text-base font-bold text-white bg-gradient-to-r from-accent to-[#818cf8] border-none shadow-[0_0_30px_-5px_rgba(99,102,241,0.6)] hover:shadow-[0_0_50px_-5px_rgba(99,102,241,0.8)] hover:scale-[1.02] transition-all flex items-center justify-center gap-2"
+                className="btn w-full h-14 rounded-2xl mt-2 text-base font-bold btn-primary transition-all flex items-center justify-center gap-2"
               >
                 Ir a Iniciar Sesión
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -138,7 +137,7 @@ function RegisterForm() {
               {/* Read-only Member ID */}
               <div className="input-group">
                 <label
-                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1"
+                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1 font-mono"
                   htmlFor="register-username"
                 >
                   ID de Usuario
@@ -152,7 +151,7 @@ function RegisterForm() {
                     readOnly
                     value={id}
                     autoComplete="username"
-                    className="input pl-12 bg-white/5 border-white/10 text-accent font-mono font-bold rounded-2xl h-12 cursor-default focus:shadow-none focus:border-white/10"
+                    className="input pl-12 bg-ink/5 border-ink/10 text-accent font-mono font-bold rounded-2xl h-12 cursor-default focus:shadow-none focus:border-ink/10"
                     placeholder="Sin ID asignado"
                   />
                 </div>
@@ -161,7 +160,7 @@ function RegisterForm() {
               {/* Editable Name */}
               <div className="input-group">
                 <label
-                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1"
+                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1 font-mono"
                   htmlFor="register-name"
                 >
                   Nombre
@@ -179,7 +178,7 @@ function RegisterForm() {
                     }}
                     autoComplete="name"
                     enterKeyHint="next"
-                    className="input pl-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 transition-all rounded-2xl h-14 text-white font-medium"
+                    className="input pl-12 bg-white border-border-strong focus:border-ink transition-all rounded-2xl h-14 text-ink font-medium"
                     placeholder="Tu nombre completo"
                     required
                   />
@@ -191,7 +190,7 @@ function RegisterForm() {
               {/* Password Field */}
               <div className="input-group">
                 <label
-                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1"
+                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1 font-mono"
                   htmlFor="new-password"
                 >
                   Contraseña
@@ -210,7 +209,7 @@ function RegisterForm() {
                     autoComplete="new-password"
                     minLength={6}
                     enterKeyHint="next"
-                    className="input pl-12 pr-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 transition-all rounded-2xl h-14 text-white font-medium"
+                    className="input pl-12 pr-12 bg-white border-border-strong focus:border-ink transition-all rounded-2xl h-14 text-ink font-medium"
                     placeholder="Mínimo 6 caracteres"
                     required
                   />
@@ -219,7 +218,7 @@ function RegisterForm() {
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-pressed={showPassword}
                     aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+                    className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-ink hover:bg-ink/10 transition-colors"
                   >
                     {showPassword ? (
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
@@ -233,7 +232,7 @@ function RegisterForm() {
               {/* Confirm Password Field */}
               <div className="input-group">
                 <label
-                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1"
+                  className="input-label text-[11px] font-bold text-muted-foreground tracking-wider uppercase !mb-1 font-mono"
                   htmlFor="confirm-password"
                 >
                   Confirmar Contraseña
@@ -252,7 +251,7 @@ function RegisterForm() {
                     autoComplete="new-password"
                     minLength={6}
                     enterKeyHint="done"
-                    className="input pl-12 pr-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 transition-all rounded-2xl h-14 text-white font-medium"
+                    className="input pl-12 pr-12 bg-white border-border-strong focus:border-ink transition-all rounded-2xl h-14 text-ink font-medium"
                     placeholder="Repite tu contraseña"
                     required
                   />
@@ -261,7 +260,7 @@ function RegisterForm() {
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
                     aria-pressed={showConfirmPassword}
                     aria-label={showConfirmPassword ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
-                    className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+                    className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-ink hover:bg-ink/10 transition-colors"
                   >
                     {showConfirmPassword ? (
                       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
@@ -275,7 +274,7 @@ function RegisterForm() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="btn h-14 rounded-2xl mt-2 text-base font-bold text-white bg-gradient-to-r from-accent to-[#818cf8] border-none shadow-[0_0_30px_-5px_rgba(99,102,241,0.6)] hover:shadow-[0_0_50px_-5px_rgba(99,102,241,0.8)] hover:scale-[1.02] transition-all flex items-center justify-center gap-2 group"
+                className="btn h-14 rounded-2xl mt-2 text-base font-bold btn-primary transition-all flex items-center justify-center gap-2 group"
               >
                 {isSubmitting ? 'Activando cuenta...' : 'Registrarme'}
                 {!isSubmitting && (
@@ -291,7 +290,7 @@ function RegisterForm() {
       <div className="w-full max-w-sm pt-6 pb-4 text-center animate-in slide-in-from-bottom-8 fade-in duration-700 delay-300">
         <p className="text-sm text-muted-foreground">
           ¿Ya tienes una cuenta?{' '}
-          <Link href={loginHref} className="text-white hover:text-accent font-semibold underline underline-offset-4 transition-colors">
+          <Link href={loginHref} className="text-ink hover:text-accent font-semibold underline underline-offset-4 transition-colors">
             Inicia sesión
           </Link>
         </p>

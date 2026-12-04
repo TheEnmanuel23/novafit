@@ -333,159 +333,120 @@ export function MemberVisitsCalendar({
     <div className="flex flex-col gap-5">
       {/* 1. Plan Summary: Pending Visits, Cut-off Date & Expiration Date */}
       {activePlan ? (
-        <section className="glass p-5 sm:p-6 rounded-2xl flex flex-col gap-5">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-accent">
-                Plan actual
-              </p>
-              <h2 className="text-lg sm:text-xl font-bold text-white mt-0.5 [text-wrap:balance]">
+        <section className="glass rounded-[18px] overflow-visible" aria-label="Pase de miembro">
+          {/* Ticket stub: member + plan + status stamp */}
+          <div className="px-5 pt-5 pb-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="label-mono truncate">Pase de miembro · {member.username}</p>
+              <p className="text-[28px] display text-ink leading-none mt-2 truncate">{member.name}</p>
+              <h2 className="text-sm font-medium text-muted-foreground mt-1.5 [text-wrap:balance]">
                 {activePlan.plan?.description || 'Plan de Entrenamiento'}
               </h2>
             </div>
 
             <span
-              className={
-                visitsRemaining === 0
-                  ? 'badge badge-warning'
-                  : visitsRemaining <= 3
-                    ? 'badge badge-warning'
-                    : 'badge badge-active'
-              }
+              className={`stamp shrink-0 mt-1 ${visitsRemaining <= 3 ? 'text-warning' : 'text-success'}`}
             >
-              {visitsRemaining === 0
-                ? 'Último día activo'
-                : visitsRemaining <= 3
-                  ? 'Pocos días disponibles'
-                  : 'Plan activo'}
+              {visitsRemaining === 0 ? 'Último día' : visitsRemaining <= 3 ? 'Pocos días' : 'Activo'}
             </span>
           </div>
 
-          {/* Pending / Available Visits Highlight */}
-          <div className="p-4 rounded-2xl bg-black/25 border border-white/10 flex flex-col gap-3">
-            <div className="flex items-end justify-between gap-3 flex-wrap">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Días pendientes por usar</p>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-4xl font-black tracking-tight text-white tabular-nums leading-none">
-                    {visitsRemaining}
-                  </span>
-                  <span className="text-sm font-semibold text-accent">
-                    {visitsRemaining === 1 ? 'día disponible' : 'días disponibles'}
-                  </span>
-                </div>
-              </div>
+          <div className="ticket-perf" aria-hidden="true" />
 
-              <div className="text-left sm:text-right">
-                <p className="text-[11px] text-muted-foreground">Progreso del plan</p>
-                <p className="text-sm font-semibold text-white/90 tabular-nums mt-0.5">
-                  <span className="text-success font-bold">{visitsUsed}</span> asistidos de{' '}
-                  <span>{visitsPurchased}</span>
-                </p>
-              </div>
+          {/* Counters: remaining / used / purchased */}
+          <div className="px-5 pt-4 pb-3 grid grid-cols-3 gap-2">
+            <div>
+              <p className="label-mono">Restantes</p>
+              <p className="text-[40px] display leading-none text-accent tabular-nums mt-1">
+                {visitsRemaining}
+              </p>
+              <p className="sr-only">{visitsRemaining === 1 ? 'día disponible' : 'días disponibles'}</p>
             </div>
+            <div>
+              <p className="label-mono">Usadas</p>
+              <p className="text-[40px] display leading-none text-ink tabular-nums mt-1">
+                {String(visitsUsed).padStart(2, '0')}
+              </p>
+            </div>
+            <div>
+              <p className="label-mono">Total</p>
+              <p className="text-[40px] display leading-none text-ink/40 tabular-nums mt-1">
+                {String(visitsPurchased).padStart(2, '0')}
+              </p>
+            </div>
+          </div>
 
+          <div className="px-5 pb-4">
             <div
-              className="progress-bar"
+              className="grid gap-[3px]"
+              style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(visitsPurchased, 31))}, minmax(0, 1fr))` }}
               role="progressbar"
               aria-label="Días disponibles del plan"
               aria-valuenow={visitsRemaining}
               aria-valuemin={0}
               aria-valuemax={Math.max(1, visitsPurchased)}
             >
-              <div
-                className={`progress-fill ${
-                  visitsRemaining === 0
-                    ? 'progress-fill-warning'
-                    : visitsRemaining <= 3
-                      ? 'progress-fill-warning'
-                      : 'progress-fill-success'
-                }`}
-                style={{ width: `${remainingRatio}%` }}
-              />
+              {visitsPurchased > 0 && visitsPurchased <= 31 ? (
+                Array.from({ length: visitsPurchased }, (_, i) => (
+                  <span
+                    key={i}
+                    aria-hidden="true"
+                    className={`h-2 rounded-[2px] ${i < visitsUsed ? 'bg-ink' : 'bg-ink/10'}`}
+                  />
+                ))
+              ) : (
+                <span aria-hidden="true" className="progress-bar">
+                  <span className="progress-fill block bg-ink" style={{ width: `${100 - remainingRatio}%` }} />
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Key Dates Strip: Start, Cut-off & Expiration (tappable to jump on calendar) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {planDates.startsAtYmd && (
-              <button
-                type="button"
-                onClick={() => jumpToYmd(planDates.startsAtYmd)}
-                className="p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-left transition-colors flex sm:flex-col items-center sm:items-start justify-between gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-accent shrink-0" />
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Inicio
+          {/* Key dates (tap to jump on calendar) */}
+          <div className="border-t-2 border-dashed border-border grid grid-cols-3 divide-x-2 divide-dashed divide-border">
+            {[
+              planDates.startsAtYmd && {
+                ymd: planDates.startsAtYmd,
+                label: 'Inicio',
+                tone: 'text-muted',
+                note: null as string | null,
+              },
+              planDates.cutoffYmd && {
+                ymd: planDates.cutoffYmd,
+                label: 'Corte',
+                tone: 'text-warning',
+                note: cutoffDiff !== null ? getRelativeDayBadge(cutoffDiff, 'cutoff') : null,
+              },
+              planDates.expirationYmd && {
+                ymd: planDates.expirationYmd,
+                label: 'Vence',
+                tone: 'text-accent',
+                note: expirationDiff !== null ? getRelativeDayBadge(expirationDiff, 'expiration') : null,
+              },
+            ]
+              .filter((d): d is { ymd: string; label: string; tone: string; note: string | null } => Boolean(d))
+              .map((d) => (
+                <button
+                  key={d.label}
+                  type="button"
+                  onClick={() => jumpToYmd(d.ymd)}
+                  className="px-3 py-3 min-h-16 text-left hover:bg-background/60 transition-colors first:rounded-bl-[18px] last:rounded-br-[18px]"
+                >
+                  <span className={`label-mono block ${d.tone}`}>{d.label}</span>
+                  <span className="block text-sm font-extrabold text-ink tabular-nums mt-1 uppercase">
+                    {formatYmdShort(d.ymd)}
                   </span>
-                </div>
-                <div className="text-right sm:text-left">
-                  <p className="text-sm font-bold text-white tabular-nums">
-                    {formatYmdShort(planDates.startsAtYmd)}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">Comienzo del plan</p>
-                </div>
-              </button>
-            )}
-
-            {planDates.cutoffYmd && (
-              <button
-                type="button"
-                onClick={() => jumpToYmd(planDates.cutoffYmd)}
-                className="p-3 rounded-xl bg-warning/10 hover:bg-warning/15 border border-warning/30 text-left transition-colors flex sm:flex-col items-center sm:items-start justify-between gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-warning shrink-0" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-warning">
-                    Fecha de corte
-                  </span>
-                </div>
-                <div className="text-right sm:text-left">
-                  <p className="text-sm font-bold text-white tabular-nums">
-                    {formatYmdShort(planDates.cutoffYmd)}
-                  </p>
-                  {cutoffDiff !== null && (
-                    <p className="text-[11px] font-medium text-warning/90">
-                      {getRelativeDayBadge(cutoffDiff, 'cutoff')}
-                    </p>
-                  )}
-                </div>
-              </button>
-            )}
-
-            {planDates.expirationYmd && (
-              <button
-                type="button"
-                onClick={() => jumpToYmd(planDates.expirationYmd)}
-                className="p-3 rounded-xl bg-error/10 hover:bg-error/15 border border-error/30 text-left transition-colors flex sm:flex-col items-center sm:items-start justify-between gap-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-error shrink-0" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-error">
-                    Vencimiento
-                  </span>
-                </div>
-                <div className="text-right sm:text-left">
-                  <p className="text-sm font-bold text-white tabular-nums">
-                    {formatYmdShort(planDates.expirationYmd)}
-                  </p>
-                  {expirationDiff !== null && (
-                    <p className="text-[11px] font-medium text-error/90">
-                      {getRelativeDayBadge(expirationDiff, 'expiration')}
-                    </p>
-                  )}
-                </div>
-              </button>
-            )}
+                  {d.note && <span className="block text-[11px] text-muted-foreground mt-0.5">{d.note}</span>}
+                </button>
+              ))}
           </div>
         </section>
       ) : (
         <section className="glass p-6 rounded-2xl flex flex-col items-center justify-center gap-2.5 text-center">
-          <div className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-muted-foreground">
+          <div className="w-11 h-11 rounded-2xl bg-ink/5 border border-ink/10 flex items-center justify-center text-muted-foreground">
             <CalendarIcon size={20} />
           </div>
-          <h2 className="text-lg font-bold text-white [text-wrap:balance]">Sin Plan Activo Hoy</h2>
+          <h2 className="text-lg font-bold text-ink [text-wrap:balance]">Sin Plan Activo Hoy</h2>
           <p className="text-sm text-muted-foreground max-w-sm [text-wrap:pretty]">
             {emptyStateDescription ||
               'No tienes un plan activo en este momento. Consulta en recepción para asignar o renovar tu plan.'}
@@ -493,12 +454,12 @@ export function MemberVisitsCalendar({
         </section>
       )}
 
-      {/* 2. Interactive Visit Calendar */}
-      <section className="glass p-5 sm:p-6 rounded-2xl flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
+      {/* 2. Interactive Visit Calendar — "stamp card" */}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-end justify-between gap-2 flex-wrap border-b-2 border-ink pb-2">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white">Calendario de Visitas</h2>
-            <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
+            <h2 className="text-[22px] display text-ink leading-none">Calendario de visitas</h2>
+            <p className="label-mono mt-1.5 tabular-nums">
               {monthGroupedDays.length}{' '}
               {monthGroupedDays.length === 1 ? 'día asistido' : 'días asistidos'} en {monthNameOnly}
             </p>
@@ -509,28 +470,28 @@ export function MemberVisitsCalendar({
               <button
                 type="button"
                 onClick={() => jumpToYmd(todayYmd)}
-                className="min-h-10 px-3 rounded-xl bg-accent/15 hover:bg-accent/25 border border-accent/30 text-accent text-xs font-bold transition-colors"
+                className="min-h-10 px-3 rounded-[10px] border-[1.5px] border-accent text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent-subtle transition-colors"
               >
                 Hoy
               </button>
             )}
-            <div className="flex items-center gap-1 bg-black/25 p-1 rounded-xl border border-white/10">
+            <div className="flex items-center gap-1 bg-surface p-1 rounded-[10px] border border-border">
               <button
                 type="button"
                 onClick={handlePrevMonth}
                 aria-label="Mes anterior"
-                className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+                className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-ink hover:bg-ink/10 transition-colors"
               >
                 <ChevronLeftIcon size={16} />
               </button>
-              <span className="px-2 text-xs sm:text-sm font-bold text-white min-w-[7.5rem] text-center tabular-nums">
+              <span className="px-2 font-mono text-xs font-bold uppercase text-ink min-w-[7.5rem] text-center tabular-nums">
                 {monthHeaderLabel}
               </span>
               <button
                 type="button"
                 onClick={handleNextMonth}
                 aria-label="Mes siguiente"
-                className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+                className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-ink hover:bg-ink/10 transition-colors"
               >
                 <ChevronRightIcon size={16} />
               </button>
@@ -543,7 +504,7 @@ export function MemberVisitsCalendar({
           {WEEKDAY_LABELS.map((wd) => (
             <div
               key={wd.short}
-              className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground py-1"
+              className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground py-1 font-mono"
             >
               {wd.short}
             </div>
@@ -554,7 +515,7 @@ export function MemberVisitsCalendar({
         <div className="grid grid-cols-7 gap-1.5">
           {monthCells.map((cell, idx) => {
             if (!cell) {
-              return <div key={`empty-${idx}`} className="aspect-square rounded-xl" aria-hidden="true" />
+              return <div key={`empty-${idx}`} className="aspect-square" aria-hidden="true" />
             }
 
             const { day, ymd } = cell
@@ -584,28 +545,27 @@ export function MemberVisitsCalendar({
             if (isCutoff) ariaParts.push('Fecha de corte')
             if (isExpiration) ariaParts.push('Fecha de vencimiento')
 
-            let cellStyle = 'bg-white/[0.03] border-white/[0.06] text-white/75 hover:bg-white/[0.08]'
-            if (isInGraceWindow) {
-              cellStyle =
-                'bg-white/[0.04] border-dashed border-white/20 text-white/85 hover:bg-white/[0.09]'
-            }
+            // Out-of-plan days sit on bare paper; plan days (start → expiration) are filled gray; visits are navy stamps
+            let cellStyle = 'rounded-lg bg-transparent border-transparent text-muted hover:bg-surface/70'
             if (isInRegularWindow) {
-              cellStyle = 'bg-accent/[0.09] border-accent/25 text-white hover:bg-accent/[0.16]'
+              cellStyle = 'rounded-lg bg-[#D9D9D9] border-[#BDBDBD] text-ink hover:bg-[#CECECE]'
+            }
+            if (isInGraceWindow) {
+              cellStyle = 'rounded-lg bg-[#E8E8E8] border-dashed border-[#ADADAD] text-ink hover:bg-[#DEDEDE]'
             }
             if (isCutoff && !isVisited) {
-              cellStyle = 'bg-warning/20 border-warning/60 text-white hover:bg-warning/25'
+              cellStyle = 'rounded-lg bg-[#D9D9D9] border-2 border-dashed border-warning text-ink'
             }
             if (isExpiration && !isVisited) {
-              cellStyle = 'bg-error/20 border-error/60 text-white hover:bg-error/25'
+              cellStyle = 'rounded-lg bg-[#E8E8E8] border-2 border-dashed border-accent text-accent'
             }
             if (isVisited) {
-              cellStyle =
-                'bg-success/20 border-success/60 text-white shadow-[0_0_14px_-4px_rgba(34,197,94,0.45)] hover:bg-success/30'
+              cellStyle = 'rounded-full bg-ink border-ink text-background hover:bg-[#13296A]'
             }
 
             const ringClasses = [
-              isToday ? 'ring-2 ring-accent' : '',
-              isSelected ? 'ring-2 ring-white' : '',
+              isToday ? 'ring-2 ring-accent ring-offset-2 ring-offset-background' : '',
+              isSelected && !isToday ? 'ring-2 ring-ink/40 ring-offset-1 ring-offset-background' : '',
             ]
               .filter(Boolean)
               .join(' ')
@@ -617,7 +577,7 @@ export function MemberVisitsCalendar({
                 onClick={() => setSelectedYmd(ymd)}
                 aria-label={ariaParts.join(', ')}
                 aria-pressed={isSelected}
-                className={`relative aspect-square min-h-10 rounded-xl border flex flex-col items-center justify-center transition-all select-none tabular-nums ${cellStyle} ${ringClasses}`}
+                className={`relative aspect-square min-h-10 border flex flex-col items-center justify-center transition-all select-none tabular-nums font-mono ${cellStyle} ${ringClasses}`}
               >
                 <span className={`text-xs sm:text-sm leading-none ${isVisited || isToday || isCutoff || isExpiration ? 'font-bold' : 'font-medium'}`}>
                   {day}
@@ -625,16 +585,12 @@ export function MemberVisitsCalendar({
 
                 {/* Bottom markers for Visited, Cut-off, and Expiration */}
                 <span aria-hidden="true" className="mt-1 flex items-center justify-center gap-0.5 h-3">
-                  {isVisited && (
-                    <span className="w-3.5 h-3.5 rounded-full bg-success text-black flex items-center justify-center">
-                      <CheckIcon size={9} strokeWidth={3.2} />
-                    </span>
-                  )}
+                  {isVisited && <CheckIcon size={10} strokeWidth={3.2} />}
                   {isCutoff && (
-                    <span className="w-2 h-2 rounded-full bg-warning ring-1 ring-black/40" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-warning" />
                   )}
                   {isExpiration && (
-                    <span className="w-2 h-2 rounded-full bg-error ring-1 ring-black/40" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                   )}
                 </span>
               </button>
@@ -643,11 +599,11 @@ export function MemberVisitsCalendar({
         </div>
 
         {/* Calendar Legend */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-white/10 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-3.5 h-3.5 rounded-full bg-success text-black inline-flex items-center justify-center"
+              className="w-3.5 h-3.5 rounded-full bg-ink text-background inline-flex items-center justify-center"
             >
               <CheckIcon size={9} strokeWidth={3.2} />
             </span>
@@ -656,14 +612,14 @@ export function MemberVisitsCalendar({
 
           {planDates.cutoffYmd && (
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-warning" />
+              <span aria-hidden="true" className="w-3 h-3 rounded-[3px] border-2 border-dashed border-warning" />
               Fecha de corte
             </span>
           )}
 
           {planDates.expirationYmd && (
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-error" />
+              <span aria-hidden="true" className="w-3 h-3 rounded-[3px] border-2 border-dashed border-accent" />
               Vencimiento
             </span>
           )}
@@ -671,7 +627,7 @@ export function MemberVisitsCalendar({
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-3 h-3 rounded-md border-2 border-accent inline-block"
+              className="w-3 h-3 rounded-full ring-2 ring-accent inline-block"
             />
             Hoy
           </span>
@@ -680,7 +636,7 @@ export function MemberVisitsCalendar({
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="w-3 h-3 rounded-md bg-accent/20 border border-accent/40 inline-block"
+                className="w-3 h-3 rounded-[3px] bg-[#D9D9D9] border border-[#BDBDBD] inline-block"
               />
               Vigencia del plan
             </span>
@@ -689,32 +645,32 @@ export function MemberVisitsCalendar({
 
         {/* Selected Day Friendly Context Box */}
         {selectedYmd && (
-          <div className="p-3.5 rounded-xl bg-black/30 border border-white/10 flex flex-col gap-1.5">
+          <div className="p-3.5 rounded-xl bg-surface border border-border flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-xs sm:text-sm font-bold text-white">{formatYmdLong(selectedYmd)}</p>
+              <p className="text-xs sm:text-sm font-bold text-ink">{formatYmdLong(selectedYmd)}</p>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {isSelectedToday && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent/20 text-accent border border-accent/30">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent/20 text-accent border border-accent/30 font-mono">
                     Hoy
                   </span>
                 )}
                 {selectedVisit && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-success/20 text-success border border-success/30">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-ink text-background border border-ink font-mono">
                     Asististe
                   </span>
                 )}
                 {isSelectedStart && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white/85 border border-white/15">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-ink/10 text-ink/85 border border-ink/15 font-mono">
                     Inicio de plan
                   </span>
                 )}
                 {isSelectedCutoff && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-warning/20 text-warning border border-warning/30">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-warning/20 text-warning border border-warning/30 font-mono">
                     Fecha de corte
                   </span>
                 )}
                 {isSelectedExpiration && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-error/20 text-error border border-error/30">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-accent-subtle text-accent border border-accent/30 font-mono">
                     Vencimiento
                   </span>
                 )}
@@ -724,10 +680,10 @@ export function MemberVisitsCalendar({
             {selectedVisit ? (
               <p className="text-xs text-muted-foreground">
                 Hora de llegada:{' '}
-                <span className="text-white/90 font-semibold tabular-nums">
+                <span className="text-ink/90 font-semibold tabular-nums">
                   {selectedVisit.times.join(' · ')}
                 </span>{' '}
-                <span className="text-white/60">({selectedVisit.planName})</span>
+                <span className="text-ink/60">({selectedVisit.planName})</span>
               </p>
             ) : isSelectedExpiration ? (
               <p className="text-xs text-muted-foreground">
@@ -756,7 +712,7 @@ export function MemberVisitsCalendar({
       <section className="glass p-5 sm:p-6 rounded-2xl flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white">Tus Visitas</h2>
+            <h2 className="text-[22px] display text-ink leading-none">Tus visitas</h2>
             <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
               {groupedDays.length}{' '}
               {groupedDays.length === 1 ? 'día entrenado registrado' : 'días entrenados registrados'}
@@ -764,15 +720,15 @@ export function MemberVisitsCalendar({
           </div>
 
           {groupedDays.length > 0 && (
-            <div className="inline-flex items-center p-1 rounded-xl bg-black/30 border border-white/10">
+            <div className="inline-flex items-center p-1 rounded-[10px] bg-background border border-border">
               <button
                 type="button"
                 onClick={() => setListFilter('all')}
                 aria-pressed={listFilter === 'all'}
                 className={`min-h-9 px-3 rounded-lg text-xs font-semibold transition-colors ${
                   listFilter === 'all'
-                    ? 'bg-accent text-white shadow-sm'
-                    : 'text-muted-foreground hover:text-white'
+                    ? 'bg-ink text-background'
+                    : 'text-muted-foreground hover:text-ink'
                 }`}
               >
                 Recientes ({groupedDays.length})
@@ -783,8 +739,8 @@ export function MemberVisitsCalendar({
                 aria-pressed={listFilter === 'month'}
                 className={`min-h-9 px-3 rounded-lg text-xs font-semibold transition-colors ${
                   listFilter === 'month'
-                    ? 'bg-accent text-white shadow-sm'
-                    : 'text-muted-foreground hover:text-white'
+                    ? 'bg-ink text-background'
+                    : 'text-muted-foreground hover:text-ink'
                 }`}
               >
                 {monthNameOnly} ({monthGroupedDays.length})
@@ -794,9 +750,9 @@ export function MemberVisitsCalendar({
         </div>
 
         {displayedVisitDays.length === 0 ? (
-          <div className="p-6 rounded-xl bg-black/20 border border-white/5 text-center flex flex-col items-center gap-2">
+          <div className="p-6 rounded-xl border-2 border-dashed border-border text-center flex flex-col items-center gap-2">
             <ClockIcon size={20} className="text-muted-foreground" />
-            <p className="text-sm font-medium text-white/85">
+            <p className="text-sm font-medium text-ink/85">
               {listFilter === 'month'
                 ? `Aún no registras visitas en ${monthNameOnly.toLowerCase()}.`
                 : 'Aún no tienes visitas registradas.'}
@@ -819,11 +775,11 @@ export function MemberVisitsCalendar({
                     className={`w-full p-3.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-3 ${
                       isRowSelected
                         ? 'bg-success/15 border-success/40'
-                        : 'bg-black/25 hover:bg-white/[0.06] border-white/5'
+                        : 'bg-shade/25 hover:bg-ink/[0.06] border-ink/5'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-success/15 border border-success/30 text-success flex flex-col items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-full bg-ink text-background font-mono flex flex-col items-center justify-center shrink-0">
                         <CheckIcon size={14} strokeWidth={2.8} />
                         <span className="text-[10px] font-extrabold tracking-tight leading-tight mt-0.5 tabular-nums">
                           {badgeLabel}
@@ -832,7 +788,7 @@ export function MemberVisitsCalendar({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-semibold text-white truncate">
+                          <p className="text-sm font-semibold text-ink truncate">
                             {formatYmdLong(item.ymd)}
                           </p>
                           {item.ymd === todayYmd && (
@@ -849,7 +805,7 @@ export function MemberVisitsCalendar({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-white/90 tabular-nums">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-ink/5 border border-ink/10 text-xs font-semibold text-ink/90 tabular-nums">
                         {item.times[0]}
                       </span>
                     </div>

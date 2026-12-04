@@ -20,7 +20,7 @@ export function RecoveryInfoBanner({ member, onCompleteClick }: RecoveryInfoBann
         : 'Fecha de Nacimiento'
 
   const ctaClassName =
-    'btn min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-warning text-black hover:bg-warning/90 shrink-0 self-end sm:self-center'
+    'btn min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-warning text-white hover:bg-warning/90 shrink-0 self-end sm:self-center'
 
   return (
     <div
@@ -33,7 +33,7 @@ export function RecoveryInfoBanner({ member, onCompleteClick }: RecoveryInfoBann
         </div>
         <div className="text-xs leading-relaxed">
           <p className="font-bold text-warning">Completa tus datos de recuperación</p>
-          <p className="text-white/80 mt-0.5">
+          <p className="text-ink/80 mt-0.5">
             Agrega tu {missingLabel} en tu información personal para poder recuperar tu contraseña
             automáticamente si la olvidas.
           </p>
