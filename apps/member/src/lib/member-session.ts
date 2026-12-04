@@ -51,8 +51,12 @@ export async function getMemberPlansPageData(memberId: string) {
   return { planHistory, appDate }
 }
 
-export async function getMemberAttendancesPageData(memberId: string) {
+export async function getMemberHomePageData(memberId: string) {
   const adminClient = createServiceClient()
-  return getMemberAttendances(adminClient, memberId)
+  const [attendances, appDate] = await Promise.all([
+    getMemberAttendances(adminClient, memberId, 250),
+    getAppDate(),
+  ])
+  return { attendances, appDate }
 }
 

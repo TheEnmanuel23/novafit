@@ -3,7 +3,7 @@ import type { MemberWithStatus } from '@novafit/types'
 export type MemberNavIconKey = 'plan' | 'profile' | 'history' | 'calendar'
 
 export interface MemberNavItem {
-  href: '/' | '/profile' | '/plans' | '/attendances'
+  href: '/' | '/profile' | '/plans'
   label: string
   description: string
   icon: MemberNavIconKey
@@ -12,9 +12,9 @@ export interface MemberNavItem {
 export const MEMBER_NAV_ITEMS: readonly MemberNavItem[] = [
   {
     href: '/',
-    label: 'Plan Activo',
-    description: 'Estado del plan y días disponibles',
-    icon: 'plan',
+    label: 'Mi Plan y Visitas',
+    description: 'Calendario de asistencias y fechas de tu plan',
+    icon: 'calendar',
   },
   {
     href: '/profile',
@@ -27,12 +27,6 @@ export const MEMBER_NAV_ITEMS: readonly MemberNavItem[] = [
     label: 'Historial de Planes',
     description: 'Planes activos, pasados y programados',
     icon: 'history',
-  },
-  {
-    href: '/attendances',
-    label: 'Historial de Visitas',
-    description: 'Registro de asistencias al gimnasio',
-    icon: 'calendar',
   },
 ]
 

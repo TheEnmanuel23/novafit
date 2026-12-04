@@ -3,7 +3,7 @@ import { ChevronLeftIcon } from './Icons'
 
 export function PageBackLink({
   href = '/',
-  label = 'Volver a Plan Activo',
+  label = 'Volver a Mi Plan y Visitas',
 }: {
   href?: string
   label?: string
