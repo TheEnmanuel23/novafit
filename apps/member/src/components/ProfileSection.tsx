@@ -166,7 +166,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
               enterKeyHint="next"
               autoFocus
               required
-              className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+              className="input bg-white border-border-strong focus:border-ink rounded-xl h-12"
               placeholder="Tu nombre completo"
             />
           </div>
@@ -187,7 +187,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
               autoComplete="tel"
               enterKeyHint="next"
               aria-describedby={`${baseId}-phone-hint`}
-              className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+              className="input bg-white border-border-strong focus:border-ink rounded-xl h-12"
               placeholder="Ej: 8888-8888"
             />
           </div>
@@ -206,7 +206,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
               defaultValue={defaultDob}
               autoComplete="bday"
               aria-describedby={`${baseId}-dob-hint`}
-              className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+              className="input bg-white border-border-strong focus:border-ink rounded-xl h-12"
             />
           </div>
 
@@ -225,7 +225,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
               autoCapitalize="none"
               spellCheck={false}
               enterKeyHint="next"
-              className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+              className="input bg-white border-border-strong focus:border-ink rounded-xl h-12"
               placeholder="Ej: correo@ejemplo.com"
             />
           </div>
@@ -240,7 +240,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
               rows={2}
               defaultValue={member.address ?? ''}
               autoComplete="street-address"
-              className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl py-3 min-h-[76px] resize-y"
+              className="input bg-white border-border-strong focus:border-ink rounded-xl py-3 min-h-[76px] resize-y"
               placeholder="Tu dirección o barrio"
             />
           </div>
@@ -279,7 +279,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
               <CheckIcon size={28} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">¡Contraseña actualizada!</h2>
+              <h2 className="text-base font-bold text-ink">¡Contraseña actualizada!</h2>
               <p className="text-xs text-muted-foreground mt-1">
                 Tu nueva contraseña ha sido guardada correctamente.
               </p>
@@ -323,7 +323,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
                   enterKeyHint="next"
                   autoFocus
                   required
-                  className="input pr-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+                  className="input pr-12 bg-white border-border-strong focus:border-ink rounded-xl h-12"
                   placeholder="••••••••"
                 />
                 <button
@@ -331,7 +331,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
                   onClick={() => setShowPasswords((prev) => !prev)}
                   aria-pressed={showPasswords}
                   aria-label={showPasswords ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}
-                  className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-white transition-colors"
+                  className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-ink transition-colors"
                 >
                   {showPasswords ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
                 </button>
@@ -354,7 +354,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
                 enterKeyHint="next"
                 aria-describedby={`${baseId}-new-pw-hint`}
                 required
-                className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+                className="input bg-white border-border-strong focus:border-ink rounded-xl h-12"
                 placeholder="Mínimo 6 caracteres"
               />
             </div>
@@ -371,7 +371,7 @@ export function ProfileSection({ member }: { member: MemberWithStatus }) {
                 minLength={6}
                 enterKeyHint="done"
                 required
-                className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl h-12"
+                className="input bg-white border-border-strong focus:border-ink rounded-xl h-12"
                 placeholder="Repite tu nueva contraseña"
               />
             </div>

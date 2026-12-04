@@ -154,18 +154,18 @@ export function ModalDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       style={{ '--modal-max-w': maxWidth } as CSSProperties}
-      className="modal-dialog rounded-3xl"
+      className="modal-dialog rounded-2xl"
       {...({ closedby: preventDismiss ? 'none' : 'any' } as Record<string, string>)}
     >
-      <div className="bg-[#12141c] border border-white/15 w-full rounded-3xl shadow-2xl p-6 flex flex-col gap-5 max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <div className="bg-surface border border-border w-full rounded-2xl shadow-2xl p-6 flex flex-col gap-5 max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             {eyebrow && (
-              <p className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground mb-1">
+              <p className="label-mono mb-1">
                 {eyebrow}
               </p>
             )}
-            <h1 id={titleId} className="text-lg font-bold text-white">
+            <h1 id={titleId} className="text-xl display text-ink leading-tight">
               {title}
             </h1>
             {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
@@ -176,7 +176,7 @@ export function ModalDialog({
             onClick={requestClose}
             disabled={preventDismiss}
             aria-label="Cerrar ventana"
-            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-white transition-colors shrink-0 disabled:opacity-40"
+            className="w-9 h-9 rounded-full bg-ink/5 hover:bg-ink/10 flex items-center justify-center text-muted-foreground hover:text-ink transition-colors shrink-0 disabled:opacity-40"
           >
             <CloseIcon size={18} />
           </button>

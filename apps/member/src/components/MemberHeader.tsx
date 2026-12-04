@@ -196,7 +196,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
     QRCode.toDataURL(member.username, {
       width: 280,
       margin: 2,
-      color: { dark: '#0a0b0f', light: '#ffffff' },
+      color: { dark: '#0B1B45', light: '#ffffff' },
     })
       .then((dataUrl) => {
         if (!cancelled) {
@@ -252,9 +252,9 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
 
   return (
     <>
-      <header className="page-header items-center gap-3 border-b border-border pb-4">
+      <header className="page-header items-center gap-3 border-b-2 border-ink pb-4 mx-4 px-0">
         <Link href="/" className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center border border-white/20 shadow-lg overflow-hidden shrink-0">
+          <div className="w-10 h-10 rounded-[10px] bg-white p-1 flex items-center justify-center border border-border overflow-hidden shrink-0">
             <Image
               src="/novafit-logo.jpg"
               alt=""
@@ -264,10 +264,8 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
             />
           </div>
           <div className="min-w-0">
-            <span className="block text-lg font-black tracking-tight text-white leading-tight">
-              NovaFit
-            </span>
-            <span className="block text-[11px] font-semibold text-accent truncate">
+            <span className="block text-xl display text-ink leading-none">NOVA FIT</span>
+            <span className="block label-mono mt-1 truncate">
               {activeNavItem.label}
             </span>
           </div>
@@ -277,7 +275,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
           <button
             type="button"
             onClick={() => openQrModal('header')}
-            className="btn btn-primary min-h-10 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-[0_0_20px_-4px_rgba(99,102,241,0.6)] active:scale-95 transition-transform"
+            className="btn btn-primary min-h-11 px-4 py-1.5 rounded-[10px] text-[13px] font-extrabold flex items-center gap-1.5 active:scale-95 transition-transform"
           >
             <QrCodeIcon size={16} />
             Mi QR
@@ -289,7 +287,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
             aria-label="Menú"
             aria-expanded={isDrawerOpen}
             aria-controls={drawerId}
-            className="w-10 h-10 flex items-center justify-center rounded-xl bg-surface hover:bg-surface-hover border border-white/10 text-white transition-colors shadow-sm active:scale-95"
+            className="w-11 h-11 flex items-center justify-center rounded-[10px] bg-transparent hover:bg-surface border-[1.5px] border-ink text-ink transition-colors active:scale-95"
           >
             <MenuIcon size={20} />
           </button>
@@ -311,17 +309,17 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
         <div ref={scrollerRef} className="nav-drawer-scroller">
           <nav ref={sheetRef} aria-label="Principal" className="nav-drawer-sheet">
             {/* Drawer Header */}
-            <div className="flex flex-col gap-4 pb-4 border-b border-white/10">
+            <div className="flex flex-col gap-4 pb-4 border-b-2 border-dashed border-border-strong">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     aria-hidden="true"
-                    className="w-9 h-9 rounded-xl bg-accent/20 text-accent flex items-center justify-center font-bold text-sm uppercase shrink-0"
+                    className="w-10 h-10 rounded-full bg-ink text-background flex items-center justify-center display text-base uppercase shrink-0"
                   >
                     {member.name.charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <h2 id={drawerTitleId} className="text-sm font-bold text-white truncate">
+                    <h2 id={drawerTitleId} className="text-base display text-ink truncate">
                       {member.name}
                     </h2>
                     <p className="text-[11px] text-muted-foreground font-mono">{member.username}</p>
@@ -333,14 +331,14 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
                   onClick={closeDrawer}
                   aria-label="Cerrar menú"
                   autoFocus
-                  className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-white transition-colors shrink-0"
+                  className="w-9 h-9 rounded-full bg-ink/5 hover:bg-ink/10 flex items-center justify-center text-muted-foreground hover:text-ink transition-colors shrink-0"
                 >
                   <CloseIcon size={18} />
                 </button>
               </div>
 
-              <div className="p-3 rounded-xl bg-black/30 border border-white/5 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Estado del miembro</span>
+              <div className="p-3 rounded-xl bg-surface border border-border flex items-center justify-between">
+                <span className="label-mono">Estado</span>
                 <span className={`${statusMeta.badgeClass} text-[10px] uppercase tracking-wider`}>
                   {statusMeta.label}
                 </span>
@@ -349,7 +347,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
 
             {/* Navigation Links */}
             <div className="py-5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1 mb-2">
+              <p className="label-mono px-1 mb-2">
                 Secciones
               </p>
               <ul role="list" className="flex flex-col gap-2 list-none">
@@ -369,8 +367,8 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
                         onClick={() => handleNavItemClick(item.href)}
                         className={`relative w-full p-3 rounded-xl flex items-center justify-between gap-2 text-left transition-colors border ${
                           isActive
-                            ? 'bg-accent/20 border-accent text-white shadow-[0_0_20px_-6px_rgba(99,102,241,0.55)]'
-                            : 'bg-white/5 hover:bg-white/10 border-white/5 text-white/75 hover:text-white'
+                            ? 'bg-surface border-ink text-ink shadow-sm'
+                            : 'bg-surface/60 hover:bg-surface border-border text-ink/75 hover:text-ink'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -378,7 +376,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
                             className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                               isActive
                                 ? 'bg-accent text-white shadow-sm'
-                                : 'bg-white/10 text-muted-foreground'
+                                : 'bg-background text-muted-foreground'
                             }`}
                           >
                             <NavSectionIcon icon={item.icon} size={18} />
@@ -386,14 +384,14 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
                           <div className="min-w-0">
                             <p
                               className={`text-xs truncate ${
-                                isActive ? 'font-bold text-white' : 'font-medium text-white/85'
+                                isActive ? 'font-bold text-ink' : 'font-medium text-ink/85'
                               }`}
                             >
                               {item.label}
                             </p>
                             <p
                               className={`text-[11px] truncate ${
-                                isActive ? 'text-white/80' : 'text-muted-foreground'
+                                isActive ? 'text-ink/80' : 'text-muted-foreground'
                               }`}
                             >
                               {descriptionText}
@@ -402,7 +400,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
                         </div>
 
                         {isActive && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                          <span className="stamp text-accent text-[10px] px-1.5 py-0.5 gap-1 shrink-0">
                             <CheckIcon size={12} />
                             Actual
                           </span>
@@ -415,7 +413,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
             </div>
 
             {/* Drawer Footer Actions */}
-            <div className="flex flex-col gap-2 pt-4 border-t border-white/10">
+            <div className="flex flex-col gap-2 pt-4 border-t-2 border-dashed border-border-strong">
               <button
                 type="button"
                 onClick={handleOpenQrFromDrawer}
@@ -448,7 +446,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
         maxWidth="24rem"
       >
         <div className="flex flex-col items-center text-center gap-5">
-          <div className="bg-white p-4 rounded-2xl shadow-xl flex items-center justify-center">
+          <div className="bg-white p-4 rounded-2xl border-2 border-ink flex items-center justify-center">
             {qrDataUrl ? (
               <Image
                 src={qrDataUrl}
@@ -466,11 +464,11 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
           </div>
 
           <div>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">ID de Usuario</p>
-            <p className="text-2xl font-black font-mono text-accent tracking-wider mt-0.5">
+            <p className="label-mono">ID de usuario</p>
+            <p className="text-2xl font-bold font-mono text-ink tracking-wider mt-1">
               {member.username}
             </p>
-            <p className="text-sm font-medium text-white/90 mt-1">{member.name}</p>
+            <p className="text-sm font-medium text-ink/90 mt-1">{member.name}</p>
           </div>
 
           <button

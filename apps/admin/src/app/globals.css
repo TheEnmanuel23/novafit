@@ -13,6 +13,9 @@
   --color-border: rgba(255, 255, 255, 0.1);
   --color-border-strong: rgba(255, 255, 255, 0.2);
 
+  /* ink/shade: used by @novafit/ui so each app can theme shared cards (admin keeps white/black) */
+  --color-ink: #ffffff;
+  --color-shade: #000000;
   --color-foreground: #f1f5f9;
   --color-muted: #64748b;
   --color-muted-foreground: #94a3b8;

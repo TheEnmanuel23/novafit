@@ -151,18 +151,10 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
 
   return (
     <div className="min-h-dvh bg-gradient-radial flex flex-col justify-between items-center p-6 relative overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="absolute top-[5%] right-[-10%] w-[60%] h-[40%] bg-accent/20 rounded-full blur-[100px] pointer-events-none"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute bottom-[10%] left-[-20%] w-[70%] h-[50%] bg-success/10 rounded-full blur-[120px] pointer-events-none"
-      />
 
       <header className="w-full max-w-sm mt-10">
         <div className="flex items-center gap-3.5 mb-2">
-          <div className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center border border-white/20 shadow-lg overflow-hidden">
+          <div className="w-12 h-12 rounded-xl bg-white p-1 flex items-center justify-center border border-border overflow-hidden">
             <Image
               src="/novafit-logo.jpg"
               alt=""
@@ -172,22 +164,18 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
               priority
             />
           </div>
-          <span className="text-3xl font-black tracking-tight text-white">NovaFit</span>
+          <span className="text-3xl display text-ink leading-none">NOVA FIT</span>
         </div>
-        <p className="text-muted-foreground text-lg">Tu gimnasio, en tu bolsillo.</p>
+        <p className="label-mono">Tu salud, a otro nivel</p>
       </header>
 
       <main className="w-full max-w-sm flex-1 flex flex-col justify-center my-6">
-        <div className="glass-strong p-8 rounded-[32px] shadow-2xl relative overflow-hidden border-white/10">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none"
-          />
+        <div className="glass-strong p-8 rounded-[20px] relative overflow-hidden">
 
           {isResetView ? (
             <div className="relative z-10 flex flex-col gap-5">
               <div>
-                <h1 className="text-2xl font-bold text-white">Recuperar contraseña</h1>
+                <h1 className="text-2xl display text-ink leading-tight">Recuperar contraseña</h1>
                 <p className="text-xs text-muted-foreground mt-1">
                   {resetMode === 'lookup'
                     ? 'Ingresa tu ID de usuario para continuar.'
@@ -229,7 +217,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                         spellCheck={false}
                         enterKeyHint="done"
                         required
-                        className="input pl-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 transition-all rounded-2xl h-14 text-white font-medium uppercase"
+                        className="input pl-12 bg-white border-border-strong focus:border-ink transition-all rounded-2xl h-14 text-ink font-medium uppercase"
                         placeholder="Ej: AB12-3456"
                       />
                     </div>
@@ -238,7 +226,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                   <button
                     type="submit"
                     disabled={isResetBusy}
-                    className="btn h-14 rounded-2xl mt-2 text-base font-bold text-white bg-gradient-to-r from-accent to-[#818cf8] border-none shadow-[0_0_30px_-5px_rgba(99,102,241,0.6)]"
+                    className="btn h-14 rounded-2xl mt-2 text-base font-bold btn-primary"
                   >
                     {isResetBusy ? 'Verificando...' : 'Continuar'}
                   </button>
@@ -258,10 +246,10 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                   onInput={() => resetError && setResetError(null)}
                   className="flex flex-col gap-4"
                 >
-                  <div className="px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-xs">
+                  <div className="px-3.5 py-2.5 rounded-xl bg-background border border-border flex items-center justify-between text-xs">
                     <div>
                       <span className="text-muted-foreground block">Cuenta</span>
-                      <span className="text-white font-semibold">{resetMemberName}</span>{' '}
+                      <span className="text-ink font-semibold">{resetMemberName}</span>{' '}
                       <span className="text-accent font-mono">({username})</span>
                     </div>
                     {resetMode === 'admin_unlocked' && (
@@ -283,7 +271,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                           autoComplete="tel"
                           enterKeyHint="next"
                           required
-                          className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-2xl h-12 text-white font-medium"
+                          className="input bg-white border-border-strong focus:border-ink rounded-2xl h-12 text-ink font-medium"
                           placeholder="Ej: 8888-8888"
                         />
                       </div>
@@ -298,7 +286,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                           type="date"
                           autoComplete="bday"
                           required
-                          className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-2xl h-12 text-white font-medium"
+                          className="input bg-white border-border-strong focus:border-ink rounded-2xl h-12 text-ink font-medium"
                         />
                       </div>
                     </>
@@ -317,7 +305,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                         minLength={6}
                         enterKeyHint="next"
                         required
-                        className="input pr-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-2xl h-12 text-white font-medium"
+                        className="input pr-12 bg-white border-border-strong focus:border-ink rounded-2xl h-12 text-ink font-medium"
                         placeholder="Mínimo 6 caracteres"
                       />
                       <button
@@ -325,7 +313,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                         onClick={() => setShowResetPassword((p) => !p)}
                         aria-pressed={showResetPassword}
                         aria-label={showResetPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                        className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-white"
+                        className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-ink"
                       >
                         {showResetPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
                       </button>
@@ -344,7 +332,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                       minLength={6}
                       enterKeyHint="done"
                       required
-                      className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-2xl h-12 text-white font-medium"
+                      className="input bg-white border-border-strong focus:border-ink rounded-2xl h-12 text-ink font-medium"
                       placeholder="Repite tu contraseña"
                     />
                   </div>
@@ -352,7 +340,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                   <button
                     type="submit"
                     disabled={isResetBusy}
-                    className="btn h-14 rounded-2xl mt-2 text-base font-bold text-white bg-gradient-to-r from-accent to-[#818cf8] border-none shadow-[0_0_30px_-5px_rgba(99,102,241,0.6)]"
+                    className="btn h-14 rounded-2xl mt-2 text-base font-bold btn-primary"
                   >
                     {isResetBusy ? 'Guardando...' : 'Actualizar Contraseña'}
                   </button>
@@ -368,9 +356,9 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
               )}
 
               {resetMode !== 'admin_unlocked' && (
-                <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs text-muted-foreground leading-relaxed text-center">
+                <div className="p-3.5 rounded-2xl bg-background border border-border text-xs text-muted-foreground leading-relaxed text-center">
                   ¿No configuraste o no recuerdas tu teléfono y fecha de nacimiento?{' '}
-                  <span className="text-white font-semibold">
+                  <span className="text-ink font-semibold">
                     Solicita en recepción que autoricen el restablecimiento de tu contraseña.
                   </span>
                 </div>
@@ -378,7 +366,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
             </div>
           ) : (
             <>
-              <h1 className="text-2xl font-bold mb-6 text-white relative z-10">Ingresa a tu cuenta</h1>
+              <h1 className="text-2xl font-bold mb-6 text-ink relative z-10">Ingresa a tu cuenta</h1>
 
               <form method="POST" onSubmit={handleLogin} className="flex flex-col gap-5 relative z-10">
                 {error && (
@@ -411,7 +399,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                       spellCheck={false}
                       enterKeyHint="next"
                       required
-                      className="input pl-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 transition-all rounded-2xl h-14 text-white font-medium"
+                      className="input pl-12 bg-white border-border-strong focus:border-ink transition-all rounded-2xl h-14 text-ink font-medium"
                       placeholder="Ej: AB12-3456"
                     />
                   </div>
@@ -445,7 +433,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                       autoComplete="current-password"
                       enterKeyHint="done"
                       required
-                      className="input pl-12 pr-12 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 transition-all rounded-2xl h-14 text-white font-medium"
+                      className="input pl-12 pr-12 bg-white border-border-strong focus:border-ink transition-all rounded-2xl h-14 text-ink font-medium"
                       placeholder="••••••••"
                     />
                     <button
@@ -453,7 +441,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-pressed={showPassword}
                       aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                      className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
+                      className="absolute right-3 w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-ink hover:bg-ink/10 transition-colors"
                     >
                       {showPassword ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
                     </button>
@@ -463,7 +451,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="btn h-14 rounded-2xl mt-4 text-base font-bold text-white bg-gradient-to-r from-accent to-[#818cf8] border-none shadow-[0_0_30px_-5px_rgba(99,102,241,0.6)] hover:shadow-[0_0_50px_-5px_rgba(99,102,241,0.8)] transition-all flex items-center justify-center gap-2 group"
+                  className="btn h-14 rounded-2xl mt-4 text-base font-bold btn-primary transition-all flex items-center justify-center gap-2 group"
                 >
                   {isBusy ? 'Verificando...' : 'Iniciar Sesión'}
                   {!isBusy && (
@@ -479,7 +467,7 @@ export function MemberAuthScreen({ initialUsername = '' }: { initialUsername?: s
       <footer className="w-full max-w-sm pb-8 text-center">
         <p className="text-sm text-muted-foreground">
           ¿Es tu primera vez?{' '}
-          <span className="text-white font-medium">Pide tu enlace de registro en recepción</span>
+          <span className="text-ink font-medium">Pide tu enlace de registro en recepción</span>
         </p>
       </footer>
     </div>
