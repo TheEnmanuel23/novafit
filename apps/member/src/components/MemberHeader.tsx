@@ -5,9 +5,11 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import QRCode from 'qrcode'
+import posthog from 'posthog-js'
 import type { MemberWithStatus } from '@novafit/types'
 import { signOutMember } from '@/app/actions/auth'
 import { MEMBER_NAV_ITEMS, MEMBER_STATUS_META } from '@/lib/member-navigation'
+import { isPostHogEnabled } from '@/lib/posthog'
 import { CheckIcon, CloseIcon, LogOutIcon, MenuIcon, NavSectionIcon, QrCodeIcon } from './Icons'
 import { ModalDialog } from './ModalDialog'
 
@@ -217,9 +219,16 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
     finalizeClose()
   }
 
+  const openQrModal = useCallback((source: 'header' | 'drawer') => {
+    setIsQrOpen(true)
+    if (isPostHogEnabled()) {
+      posthog.capture('qr_pass_opened', { source })
+    }
+  }, [])
+
   const handleOpenQrFromDrawer = () => {
     finalizeClose()
-    setIsQrOpen(true)
+    openQrModal('drawer')
   }
 
   const handleCloseQr = useCallback(() => {
@@ -231,6 +240,10 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
   const handleLogout = () => {
     startSignOutTransition(async () => {
       finalizeClose()
+      if (isPostHogEnabled()) {
+        posthog.capture('member_signed_out')
+        posthog.reset()
+      }
       await signOutMember()
       router.replace('/')
       router.refresh()
@@ -263,7 +276,7 @@ export function MemberHeader({ member }: { member: MemberWithStatus }) {
         <div className="flex items-center gap-2 ml-auto shrink-0">
           <button
             type="button"
-            onClick={() => setIsQrOpen(true)}
+            onClick={() => openQrModal('header')}
             className="btn btn-primary min-h-10 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-[0_0_20px_-4px_rgba(99,102,241,0.6)] active:scale-95 transition-transform"
           >
             <QrCodeIcon size={16} />

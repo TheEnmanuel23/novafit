@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
-import { MemberActivePlanCard, MemberScheduledPlansCard } from '@novafit/ui'
+import { getTodayYYYYMMDD } from '@novafit/supabase/src/utils/date'
+import { MemberScheduledPlansCard } from '@novafit/ui'
 import { MemberAuthScreen } from '@/components/MemberAuthScreen'
+import { MemberVisitsCalendar } from '@/components/MemberVisitsCalendar'
 import { RecoveryInfoBanner } from '@/components/RecoveryInfoBanner'
-import { getCurrentMember } from '@/lib/member-session'
+import { getCurrentMember, getMemberHomePageData } from '@/lib/member-session'
 
 export const metadata: Metadata = {
-  title: 'Plan Activo | NovaFit',
+  title: 'Mi Plan y Visitas | NovaFit',
 }
 
 interface HomePageProps {
@@ -21,26 +23,28 @@ export default async function MemberHomePage({ searchParams }: HomePageProps) {
     return <MemberAuthScreen initialUsername={initialUsername} />
   }
 
+  const { attendances, appDate } = await getMemberHomePageData(member.member_id)
+  const todayYmd = getTodayYYYYMMDD(appDate)
   const scheduledPlans = member.scheduled_plans ?? []
 
   return (
     <>
-      <h1 className="sr-only">Mi Plan Activo</h1>
+      <h1 className="sr-only">Mi Plan y Visitas</h1>
 
       <RecoveryInfoBanner member={member} />
 
-      <MemberActivePlanCard
+      {scheduledPlans.length > 0 && <MemberScheduledPlansCard scheduledPlans={scheduledPlans} />}
+
+      <MemberVisitsCalendar
         member={member}
-        showAuditInfo={false}
+        attendances={attendances}
+        todayYmd={todayYmd}
         emptyStateDescription={
           scheduledPlans.length > 0
-            ? 'Tienes un plan programado para iniciar próximamente.'
+            ? 'Tienes un plan programado para iniciar próximamente. Mientras tanto puedes revisar tus visitas en el calendario.'
             : 'No tienes un plan activo en este momento. Consulta en recepción para asignar o renovar tu plan.'
         }
       />
-
-      {scheduledPlans.length > 0 && <MemberScheduledPlansCard scheduledPlans={scheduledPlans} />}
     </>
   )
 }
-

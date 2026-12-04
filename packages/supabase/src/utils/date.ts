@@ -99,6 +99,16 @@ export function formatDateTime(dateString: string | Date | null | undefined): st
 }
 
 /**
+ * Formats an event timestamp (`scanned_at`) into a deterministic 12-hour time string
+ * in the Managua timezone using date-fns-tz (avoids Node vs Browser Intl ICU mismatches).
+ * Example: "06:14 p. m."
+ */
+export function formatTimeOnly(dateString: string | Date | null | undefined): string {
+  if (!dateString) return 'N/A'
+  return formatInTimeZone(dateString, APP_TIMEZONE, 'hh:mm a', { locale: es })
+}
+
+/**
  * Formats a period date (`starts_at` / `expiration_date`) without timezone shift using date-fns-tz.
  * Example: "5/10/2026"
  */

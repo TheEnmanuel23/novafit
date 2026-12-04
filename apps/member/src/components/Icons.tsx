@@ -106,6 +106,14 @@ export function ChevronLeftIcon({ size = 14, ...props }: IconProps) {
   )
 }
 
+export function ChevronRightIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...baseProps(size, props)} strokeWidth={2.2}>
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  )
+}
+
 export function ArrowRightIcon({ size = 18, ...props }: IconProps) {
   return (
     <svg {...baseProps(size, props)}>
