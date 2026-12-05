@@ -92,6 +92,9 @@ Si tienes dudas, escríbenos por este medio.
 
 ## Testing
 
-- Before you have a real number, Meta's API Setup page gives you a test number and lets you add up to 5 recipient numbers. Put the test Phone Number ID and a temporary token in `.env.local` to try it end to end. Template sends from the test number only work with Meta's `hello_world` template until your own templates are approved on the real account.
+- **Dev / local:** use the free test number Meta creates in the app's WhatsApp → API Setup page. It can only message up to 5 recipient numbers that you verify there, so real members can't get a message by mistake. Submit the 3 templates to the test business account too (same script, with the test WABA ID). Put the test Phone Number ID and token in `apps/admin/.env.local` and in the Vercel Preview env vars.
+- **Production:** use the real number, its own WABA ID, and a permanent System User token, in the Vercel Production env vars only.
+- **Webhook locally:** expose port 3010 with a tunnel (`cloudflared tunnel --url http://localhost:3010` or ngrok) and set `<tunnel-url>/api/whatsapp/webhook` as the callback URL. A Meta app has one callback URL, so use one Meta app for dev and another for production, or switch the URL while you test. On Vercel preview deployments, Deployment Protection blocks Meta, so use a protection bypass or test the webhook locally.
+- Vercel Cron only runs on production deployments. In dev, call the route yourself (below).
 - Trigger the cron by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<admin-domain>/api/cron/whatsapp-reminders`. It returns a summary (`sent`, `skipped` by reason, `failed`).
 - Check `whatsapp_messages` in Supabase for each send, its `delivery_status` (delivered/read/failed), and the errors.
