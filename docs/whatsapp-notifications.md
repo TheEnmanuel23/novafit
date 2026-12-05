@@ -4,9 +4,9 @@ NovaFit sends WhatsApp messages to members through Meta's **WhatsApp Cloud API**
 
 | When | Template | Trigger |
 | --- | --- | --- |
-| A member buys or renews a plan | `novafit_plan_registrado` | `registerMember` / `assignPlanAction` (runs after the response with `after()`) |
-| A plan expires in N days (default 3) | `novafit_plan_por_vencer` | Vercel Cron → `GET /api/cron/whatsapp-reminders`, daily at 8:00 AM Managua |
-| Staff taps **WhatsApp** on a member profile | `novafit_estado_plan` | `sendPlanStatusWhatsAppAction` |
+| A member buys or renews a plan | `novafit_plan_registrado_v2` | `registerMember` / `assignPlanAction` (runs after the response with `after()`) |
+| A plan expires in N days (default 3) | `novafit_plan_por_vencer_v2` | Vercel Cron → `GET /api/cron/whatsapp-reminders`, daily at 8:00 AM Managua |
+| Staff taps **WhatsApp** on a member profile | `novafit_estado_plan_v2` | `sendPlanStatusWhatsAppAction` |
 | A member writes `ESTADO`, `ALTA` or `BAJA` | free-form reply | `POST /api/whatsapp/webhook` |
 
 Only members with `whatsapp_opt_in = true` and a phone number get messages. Day passes (`plans.key = 'day'`) are skipped. A reminder is skipped when the member already has a later plan. Every message is logged in `whatsapp_messages`. A unique index there means each plan gets at most one purchase message and one expiry reminder, even if the cron runs twice.
@@ -31,6 +31,7 @@ Only members with `whatsapp_opt_in = true` and a phone number get messages. Day 
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | for webhook | Any random string; enter the same value in Meta's webhook setup |
 | `CRON_SECRET` | yes | Random string, 16+ characters. Vercel sends it to the cron route automatically |
 | `SUPABASE_SECRET_KEY` | yes | Already used by the app; the cron and webhook need it |
+| `WHATSAPP_MEMBER_APP_URL` | no | Member portal link shown in messages. Use `https://dev-app.novafitnic.com` in dev/preview and `https://app.novafitnic.com` in production. Falls back to `NEXT_PUBLIC_MEMBER_APP_URL`, then production |
 | `WHATSAPP_EXPIRY_REMINDER_DAYS` | no | Default `3` |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | no | Default `es`; must match the language the templates were approved in |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | no | Default `505` |
@@ -56,8 +57,9 @@ Without `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, everything is sk
 ## Templates (submit exactly as written)
 
 Footer on all three: `Responde BAJA para dejar de recibir estos mensajes.`
+The last parameter of each is the member portal link (`WHATSAPP_MEMBER_APP_URL`). Meta can't edit a pending template and won't reuse a deleted name for a while, so changes to the text go in a new name (`_v3`, ...) in `plan-templates.json`, and the old one is deleted in WhatsApp Manager.
 
-**novafit_plan_registrado**
+**novafit_plan_registrado_v2**
 ```
 Hola {{1}}, registramos tu plan {{2}} en {{3}}.
 
@@ -65,20 +67,21 @@ Inicio: {{4}}
 Vencimiento: {{5}}
 Visitas disponibles: {{6}}
 
+Puedes revisar tu plan y tus visitas cuando quieras en {{7}} desde tu perfil.
+
 Gracias por entrenar con nosotros.
 ```
-{{1}} first name · {{2}} plan · {{3}} gym name · {{4}} start date · {{5}} expiration date · {{6}} visits
 
-**novafit_plan_por_vencer**
+**novafit_plan_por_vencer_v2**
 ```
 Hola {{1}}, te recordamos que tu plan {{2}} en {{3}} vence el {{4}}.
 
 Visitas disponibles: {{5}}
 
-Puedes renovarlo en recepción para mantener tu acceso sin interrupciones.
+Puedes revisar tu plan y tus visitas en {{6}} desde tu perfil, y renovarlo en recepción para mantener tu acceso sin interrupciones.
 ```
 
-**novafit_estado_plan**
+**novafit_estado_plan_v2**
 ```
 Hola {{1}}, este es el estado de tu plan en {{2}}.
 
@@ -87,7 +90,7 @@ Estado: {{4}}
 Visitas disponibles: {{5}}
 Vencimiento: {{6}}
 
-Si tienes dudas, escríbenos por este medio.
+Puedes consultarlo cuando quieras en {{7}} desde tu perfil. Si tienes dudas, escríbenos por este medio.
 ```
 
 ## Testing

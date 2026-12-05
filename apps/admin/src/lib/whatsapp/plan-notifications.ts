@@ -23,6 +23,7 @@ type Db = ReturnType<typeof createServiceClient>
 interface MemberRow {
   member_id: string
   name: string
+  username: string
   phone: string | null
   deleted?: boolean
   whatsapp_opt_in: boolean
@@ -82,6 +83,16 @@ export function getWhatsAppClient(): WhatsAppClient | null {
 export function getExpiryReminderDays(): number {
   const n = parseInt(process.env['WHATSAPP_EXPIRY_REMINDER_DAYS'] || '3', 10)
   return Number.isFinite(n) && n >= 0 ? n : 3
+}
+
+/**
+ * Member portal link shown in messages (members log in there to see their plan and visits).
+ * Set WHATSAPP_MEMBER_APP_URL per environment: dev-app.novafitnic.com in dev, app.novafitnic.com in production.
+ */
+export function getMemberAppUrl(): string {
+  const base =
+    process.env['WHATSAPP_MEMBER_APP_URL'] || process.env['NEXT_PUBLIC_MEMBER_APP_URL'] || 'https://app.novafitnic.com'
+  return base.trim().replace(/\/+$/, '')
 }
 
 function firstName(name: string | null | undefined): string {
@@ -179,7 +190,7 @@ export async function notifyPlanPurchased(memberPlanId: string): Promise<Notific
   const supabase = createServiceClient()
   const { data: mp, error } = await supabase
     .from('member_plans')
-    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, phone, deleted, whatsapp_opt_in)')
+    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in)')
     .eq('id', memberPlanId)
     .maybeSingle()
 
@@ -213,6 +224,7 @@ export async function notifyPlanPurchased(memberPlanId: string): Promise<Notific
       periodDate(mp.starts_at),
       periodDate(mp.expiration_date),
       String(remaining),
+      getMemberAppUrl(),
     ],
   })
 }
@@ -255,7 +267,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
   const supabase = createServiceClient()
   const { data: plans, error } = await supabase
     .from('member_plans')
-    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, phone, deleted, whatsapp_opt_in)')
+    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in)')
     .eq('status', 'active')
     .gte('expiration_date', parseDateOnly(target).toISOString())
     .lte('expiration_date', parseDateEnd(target).toISOString())
@@ -298,6 +310,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
         businessName,
         periodDate(mp.expiration_date),
         String(remaining),
+        getMemberAppUrl(),
       ],
     })
     if (outcome.status === 'sent') summary.sent++
@@ -311,6 +324,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
 
 interface PlanSnapshot {
   name: string
+  username: string
   planName: string
   statusLabel: string
   remaining: number
@@ -334,6 +348,7 @@ async function getPlanSnapshot(supabase: Db, memberId: string): Promise<PlanSnap
 
   return {
     name: member.name,
+    username: member.username,
     planName: latest?.plan?.description || 'Sin plan',
     statusLabel: STATUS_LABELS[member.status] || member.status,
     remaining: plan ? Math.max(0, (plan.visits_purchased || 0) - (plan.visits_used || 0)) : 0,
@@ -350,7 +365,7 @@ export async function sendPlanStatus(memberId: string, staffId?: string | null):
   const supabase = createServiceClient()
   const { data: member } = await supabase
     .from('members')
-    .select('member_id, name, phone, deleted, whatsapp_opt_in')
+    .select('member_id, name, username, phone, deleted, whatsapp_opt_in')
     .eq('member_id', memberId)
     .maybeSingle()
   const reason = memberSkipReason(member)
@@ -374,6 +389,7 @@ export async function sendPlanStatus(memberId: string, staffId?: string | null):
       snapshot.statusLabel,
       String(snapshot.remaining),
       snapshot.expiration,
+      getMemberAppUrl(),
     ],
   })
 }
@@ -383,7 +399,7 @@ export async function sendPlanStatus(memberId: string, staffId?: string | null):
 async function findMembersByPhone(supabase: Db, waId: string, countryCode: string): Promise<MemberRow[]> {
   const { data } = await supabase
     .from('members')
-    .select('member_id, name, phone, whatsapp_opt_in')
+    .select('member_id, name, username, phone, whatsapp_opt_in')
     .eq('deleted', false)
     .not('phone', 'is', null)
   return (data ?? []).filter((m: MemberRow) => samePhone(m.phone, `+${waId}`, countryCode))
