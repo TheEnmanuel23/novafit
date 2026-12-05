@@ -87,11 +87,10 @@ export function getExpiryReminderDays(): number {
 
 /**
  * Member portal link shown in messages (members log in there to see their plan and visits).
- * Set WHATSAPP_MEMBER_APP_URL per environment: dev-app.novafitnic.com in dev, app.novafitnic.com in production.
+ * Uses NEXT_PUBLIC_MEMBER_APP_URL, the same variable as the admin QR/share link.
  */
 export function getMemberAppUrl(): string {
-  const base =
-    process.env['WHATSAPP_MEMBER_APP_URL'] || process.env['NEXT_PUBLIC_MEMBER_APP_URL'] || 'https://app.novafitnic.com'
+  const base = process.env['NEXT_PUBLIC_MEMBER_APP_URL'] || 'https://app.novafitnic.com'
   return base.trim().replace(/\/+$/, '')
 }
 

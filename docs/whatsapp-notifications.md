@@ -31,7 +31,7 @@ Only members with `whatsapp_opt_in = true` and a phone number get messages. Day 
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | for webhook | Any random string; enter the same value in Meta's webhook setup |
 | `CRON_SECRET` | yes | Random string, 16+ characters. Vercel sends it to the cron route automatically |
 | `SUPABASE_SECRET_KEY` | yes | Already used by the app; the cron and webhook need it |
-| `WHATSAPP_MEMBER_APP_URL` | no | Member portal link shown in messages. Use `https://dev-app.novafitnic.com` in dev/preview and `https://app.novafitnic.com` in production. Falls back to `NEXT_PUBLIC_MEMBER_APP_URL`, then production |
+| `NEXT_PUBLIC_MEMBER_APP_URL` | yes | Already used by the admin share/QR link. Also the portal link shown in WhatsApp messages: `https://dev-app.novafitnic.com` in dev/preview, `https://app.novafitnic.com` in production |
 | `WHATSAPP_EXPIRY_REMINDER_DAYS` | no | Default `3` |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | no | Default `es`; must match the language the templates were approved in |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | no | Default `505` |
@@ -57,7 +57,7 @@ Without `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`, everything is sk
 ## Templates (submit exactly as written)
 
 Footer on all three: `Responde BAJA para dejar de recibir estos mensajes.`
-The last parameter of each is the member portal link (`WHATSAPP_MEMBER_APP_URL`). Meta can't edit a pending template and won't reuse a deleted name for a while, so changes to the text go in a new name (`_v3`, ...) in `plan-templates.json`, and the old one is deleted in WhatsApp Manager.
+The last parameter of each is the member portal link (`NEXT_PUBLIC_MEMBER_APP_URL`). Meta can't edit a pending template and won't reuse a deleted name for a while, so changes to the text go in a new name (`_v3`, ...) in `plan-templates.json`. Templates can't be deleted while they are in review; once decided, delete the ones you no longer use.
 
 **novafit_plan_registrado_v2**
 ```
