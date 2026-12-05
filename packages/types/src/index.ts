@@ -23,6 +23,9 @@ export interface Member {
   address?: string | null;
   date_of_birth?: string | null;
   password_reset_allowed?: boolean;
+  whatsapp_opt_in?: boolean;
+  whatsapp_opt_in_at?: string | null;
+  whatsapp_opt_in_source?: 'staff' | 'member' | 'whatsapp' | null;
   username: string; // short unique human-readable ID e.g. "ABCD-1234"
   qr_code: string | null;
   deleted: boolean;

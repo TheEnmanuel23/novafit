@@ -3,7 +3,7 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  transpilePackages: ["@novafit/ui", "@novafit/supabase", "@novafit/types"],
+  transpilePackages: ["@novafit/ui", "@novafit/supabase", "@novafit/types", "@novafit/whatsapp"],
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",

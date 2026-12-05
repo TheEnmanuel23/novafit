@@ -13,6 +13,7 @@
     "@novafit/supabase": "*",
     "@novafit/types": "*",
     "@novafit/ui": "*",
+    "@novafit/whatsapp": "*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
     "@types/qrcode": "^1.5.6",

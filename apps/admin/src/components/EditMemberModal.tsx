@@ -76,6 +76,20 @@ export function EditMemberModal({ member }: { member: any }) {
                 />
               </div>
 
+              <label htmlFor="whatsapp_opt_in" className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="whatsapp_opt_in"
+                  name="whatsapp_opt_in"
+                  defaultChecked={Boolean(member.whatsapp_opt_in)}
+                  className="mt-0.5 w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium">Acepta recibir avisos por WhatsApp</span>
+                  <span className="text-[11px] text-muted-foreground">Confirmación de compra y recordatorio antes de que venza su plan. Requiere teléfono.</span>
+                </span>
+              </label>
+
               <div className="input-group">
                 <label className="input-label" htmlFor="username">Usuario (ID)</label>
                 <input 
