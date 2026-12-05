@@ -115,6 +115,7 @@ export function NewMemberForm({ plans }: NewMemberFormProps) {
             type="checkbox"
             id="whatsapp_opt_in"
             name="whatsapp_opt_in"
+            defaultChecked
             className="mt-0.5 w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
           />
           <span className="flex flex-col gap-0.5">
