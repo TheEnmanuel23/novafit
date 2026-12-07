@@ -101,3 +101,8 @@ Puedes consultarlo cuando quieras en {{7}} desde tu perfil. Si tienes dudas, esc
 - Vercel Cron only runs on production deployments. In dev, call the route yourself (below).
 - Trigger the cron by hand: `curl -H "Authorization: Bearer $CRON_SECRET" https://<admin-domain>/api/cron/whatsapp-reminders`. It returns a summary (`sent`, `skipped` by reason, `failed`).
 - Check `whatsapp_messages` in Supabase for each send, its `delivery_status` (delivered/read/failed), and the errors.
+
+## Counting messages
+
+- **In the app:** user menu → WhatsApp → **Mensajes enviados** shows a monthly total by type (confirmations, reminders, status, replies) with delivered/read/failed counts and the latest 30 messages. It counts what this app sent. Delivered/read need the webhook configured.
+- **In Meta:** WhatsApp Manager → **Estadísticas** (Insights) for the official message counts, and **Facturación** (Billing) for what is charged. The templates list also has a **Mensajes enviados** column per template.

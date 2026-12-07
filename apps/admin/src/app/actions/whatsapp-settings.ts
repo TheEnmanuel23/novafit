@@ -1,7 +1,7 @@
 'use server'
 
 import { createServerClient } from '@novafit/supabase/src/server'
-import { getAppDate } from '@novafit/supabase/src/utils/date'
+import { getAppDate, getManaguaDayRange, getTodayYYYYMMDD } from '@novafit/supabase/src/utils/date'
 import { getCurrentStaff, hasRole, isGlobalAdmin } from '@novafit/supabase'
 import { revalidatePath } from 'next/cache'
 
@@ -100,4 +100,84 @@ export async function updateWhatsAppSettings(prevState: unknown, formData: FormD
   revalidatePath('/settings/whatsapp')
   console.info(`[WhatsAppSettingsAction:updateWhatsAppSettings] Successfully updated WhatsApp settings`)
   return { success: true }
+}
+
+export type WhatsAppMessageRow = {
+  id: string
+  kind: string
+  status: string
+  delivery_status: string | null
+  error: string | null
+  phone: string
+  created_at: string
+  member: { name: string; username: string } | null
+}
+
+export type WhatsAppKindStats = {
+  kind: string
+  sent: number
+  delivered: number
+  read: number
+  failed: number
+}
+
+export type WhatsAppMessageReport = {
+  /** YYYY-MM, in Nicaragua time */
+  month: string
+  prevMonth: string
+  nextMonth: string | null
+  totalSent: number
+  byKind: WhatsAppKindStats[]
+  recent: WhatsAppMessageRow[]
+}
+
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+}
+
+/** Outbound WhatsApp messages sent by the app in a month (Nicaragua time), by kind and delivery status. */
+export async function getWhatsAppMessageReport(requestedMonth?: string): Promise<WhatsAppMessageReport> {
+  const supabase = await createServerClient()
+  const currentMonth = getTodayYYYYMMDD(await getAppDate()).slice(0, 7)
+  const month = requestedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : currentMonth
+  const nextMonth = shiftMonth(month, 1)
+
+  const { data, error } = await supabase
+    .from('whatsapp_messages')
+    .select('id, kind, status, delivery_status, error, phone, created_at, member:members!member_id(name, username)')
+    .eq('direction', 'outbound')
+    .eq('deleted', false)
+    .gte('created_at', getManaguaDayRange(`${month}-01`).start.toISOString())
+    .lt('created_at', getManaguaDayRange(`${nextMonth}-01`).start.toISOString())
+    .order('created_at', { ascending: false })
+    .limit(5000)
+
+  if (error) console.error('[WhatsAppSettingsAction:getWhatsAppMessageReport] Error:', error)
+  const rows = (data ?? []) as unknown as WhatsAppMessageRow[]
+
+  const stats = new Map<string, WhatsAppKindStats>()
+  let totalSent = 0
+  for (const r of rows) {
+    const k = stats.get(r.kind) ?? { kind: r.kind, sent: 0, delivered: 0, read: 0, failed: 0 }
+    const failed = r.status === 'failed' || r.delivery_status === 'failed'
+    if (failed) k.failed++
+    else if (r.status === 'sent') {
+      k.sent++
+      totalSent++
+      if (r.delivery_status === 'delivered' || r.delivery_status === 'read') k.delivered++
+      if (r.delivery_status === 'read') k.read++
+    }
+    stats.set(r.kind, k)
+  }
+
+  return {
+    month,
+    prevMonth: shiftMonth(month, -1),
+    nextMonth: month < currentMonth ? nextMonth : null,
+    totalSent,
+    byKind: [...stats.values()].sort((a, b) => b.sent - a.sent),
+    recent: rows.slice(0, 30),
+  }
 }

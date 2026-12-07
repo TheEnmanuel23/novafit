@@ -2,10 +2,15 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentStaff, hasRole, isGlobalAdmin } from '@novafit/supabase'
-import { getWhatsAppSettings } from '@/app/actions/whatsapp-settings'
+import { getWhatsAppMessageReport, getWhatsAppSettings } from '@/app/actions/whatsapp-settings'
 import { WhatsAppSettingsForm } from './WhatsAppSettingsForm'
+import { WhatsAppMessageReport } from './WhatsAppMessageReport'
 
-export default async function WhatsAppSettingsPage() {
+export default async function WhatsAppSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string }>
+}) {
   const supabase = await createClient()
   const staff = await getCurrentStaff(supabase)
 
@@ -16,7 +21,8 @@ export default async function WhatsAppSettingsPage() {
     redirect('/dashboard')
   }
 
-  const settings = await getWhatsAppSettings()
+  const { month } = await searchParams
+  const [settings, report] = await Promise.all([getWhatsAppSettings(), getWhatsAppMessageReport(month)])
 
   return (
     <div className="app-container pb-20">
@@ -30,10 +36,11 @@ export default async function WhatsAppSettingsPage() {
         </p>
       </header>
 
-      <main className="page-content mt-6">
+      <main className="page-content mt-6 flex flex-col gap-6">
         <div className="glass p-6">
           <WhatsAppSettingsForm initialData={settings} />
         </div>
+        <WhatsAppMessageReport report={report} />
       </main>
     </div>
   )
