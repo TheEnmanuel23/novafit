@@ -32,7 +32,7 @@ Messages go to members who have a phone number and haven't replied BAJA (`whatsa
 | `CRON_SECRET` | yes | Random string, 16+ characters. Vercel sends it to the cron route automatically |
 | `SUPABASE_SECRET_KEY` | yes | Already used by the app; the cron and webhook need it |
 | `NEXT_PUBLIC_MEMBER_APP_URL` | yes | Already used by the admin share/QR link. Also the portal link shown in WhatsApp messages: `https://dev-app.novafitnic.com` in dev/preview, `https://app.novafitnic.com` in production |
-| `WHATSAPP_EXPIRY_REMINDER_DAYS` | no | Default `3` |
+| `WHATSAPP_EXPIRY_REMINDER_DAYS` | no | Fallback only. The days are set in the admin app (Settings → Info de Empresa → Aviso de vencimiento); default `3` |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | no | Default `es`; must match the language the templates were approved in |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | no | Default `505` |
 | `WHATSAPP_API_VERSION` | no | Default `v23.0` |

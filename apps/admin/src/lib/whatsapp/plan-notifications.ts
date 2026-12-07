@@ -81,9 +81,19 @@ export function getWhatsAppClient(): WhatsAppClient | null {
   return new WhatsAppClient(config)
 }
 
-export function getExpiryReminderDays(): number {
-  const n = parseInt(process.env['WHATSAPP_EXPIRY_REMINDER_DAYS'] || '3', 10)
-  return Number.isFinite(n) && n >= 0 ? n : 3
+const DEFAULT_REMINDER_DAYS = 3
+
+/**
+ * Days before expiry to send the reminder. Staff change it in Settings > Info de Empresa
+ * (business_settings.whatsapp_reminder_days). Falls back to WHATSAPP_EXPIRY_REMINDER_DAYS, then 3.
+ */
+export async function getExpiryReminderDays(supabase: Db): Promise<number> {
+  const { data } = await supabase.from('business_settings').select('whatsapp_reminder_days').eq('id', 1).maybeSingle()
+  const fromDb = Number(data?.whatsapp_reminder_days)
+  if (Number.isInteger(fromDb) && fromDb >= 1) return fromDb
+
+  const fromEnv = parseInt(process.env['WHATSAPP_EXPIRY_REMINDER_DAYS'] || '', 10)
+  return Number.isFinite(fromEnv) && fromEnv >= 1 ? fromEnv : DEFAULT_REMINDER_DAYS
 }
 
 /**
@@ -240,12 +250,13 @@ export interface ReminderRunSummary {
 
 /**
  * Daily job: reminds opted-in members whose plan expires in N days
- * (WHATSAPP_EXPIRY_REMINDER_DAYS, default 3) and who haven't renewed yet.
+ * (configurable in business settings, default 3) and who haven't renewed yet.
  */
 export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummary> {
   const appDate = now ?? (await getAppDate())
   const today = getTodayYYYYMMDD(appDate)
-  const target = addDaysYMD(today, getExpiryReminderDays())
+  const supabase = createServiceClient()
+  const target = addDaysYMD(today, await getExpiryReminderDays(supabase))
   const summary: ReminderRunSummary = {
     date: today,
     targetExpirationDate: target,
@@ -264,7 +275,6 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
     return summary
   }
 
-  const supabase = createServiceClient()
   const { data: plans, error } = await supabase
     .from('member_plans')
     .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in, whatsapp_reminders)')
