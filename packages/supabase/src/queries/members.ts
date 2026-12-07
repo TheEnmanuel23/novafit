@@ -307,8 +307,12 @@ export async function createMember(
     .insert({ name: cleanName, phone: cleanPhone,
       username: input.username.toUpperCase().trim(),
       qr_code: input.qr_code,
-      ...(input.whatsapp_opt_in
-        ? { whatsapp_opt_in: true, whatsapp_opt_in_at: new Date().toISOString(), whatsapp_opt_in_source: 'staff' }
+      ...(input.whatsapp_opt_in !== undefined
+        ? {
+            whatsapp_opt_in: input.whatsapp_opt_in,
+            whatsapp_opt_in_at: new Date().toISOString(),
+            whatsapp_opt_in_source: 'staff',
+          }
         : {}),
     })
     .select()

@@ -85,8 +85,8 @@ export function EditMemberModal({ member }: { member: any }) {
                   className="mt-0.5 w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
                 />
                 <span className="flex flex-col gap-0.5">
-                  <span className="text-sm font-medium">Acepta recibir avisos por WhatsApp</span>
-                  <span className="text-[11px] text-muted-foreground">Confirmación de compra y recordatorio antes de que venza su plan. Requiere teléfono.</span>
+                  <span className="text-sm font-medium">Enviar mensajes por WhatsApp</span>
+                  <span className="text-[11px] text-muted-foreground">Confirmación al comprar o renovar un plan. Los recordatorios de vencimiento los activa o desactiva el miembro desde su perfil. Requiere teléfono.</span>
                 </span>
               </label>
 

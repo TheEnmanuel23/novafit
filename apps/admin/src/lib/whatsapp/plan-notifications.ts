@@ -27,6 +27,7 @@ interface MemberRow {
   phone: string | null
   deleted?: boolean
   whatsapp_opt_in: boolean
+  whatsapp_reminders?: boolean
 }
 
 interface PlanRow {
@@ -266,7 +267,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
   const supabase = createServiceClient()
   const { data: plans, error } = await supabase
     .from('member_plans')
-    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in)')
+    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in, whatsapp_reminders)')
     .eq('status', 'active')
     .gte('expiration_date', parseDateOnly(target).toISOString())
     .lte('expiration_date', parseDateEnd(target).toISOString())
@@ -295,6 +296,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
     if (remaining <= 0) { skip('no_visits_left'); continue }
     const reason = memberSkipReason(mp.member)
     if (reason) { skip(reason); continue }
+    if (mp.member?.whatsapp_reminders === false) { skip('reminders_off'); continue }
     const member = mp.member as MemberRow & { phone: string }
 
     const outcome = await sendLoggedTemplate(supabase, client, {
@@ -481,7 +483,7 @@ export async function handleInboundMessage(msg: InboundMessage): Promise<void> {
     }
     await supabase
       .from('members')
-      .update({ whatsapp_opt_in: true, whatsapp_opt_in_at: nowISO, whatsapp_opt_in_source: 'whatsapp' })
+      .update({ whatsapp_opt_in: true, whatsapp_reminders: true, whatsapp_opt_in_at: nowISO, whatsapp_opt_in_source: 'whatsapp' })
       .in('member_id', members.map((m) => m.member_id))
     await reply(supabase, client, msg.from,
       `¡Listo, ${firstName(primary.name)}! Te avisaremos por aquí sobre tu plan en ${businessName}. Responde BAJA cuando quieras dejar de recibir mensajes.`,
