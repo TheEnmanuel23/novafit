@@ -81,7 +81,6 @@ export function WhatsAppSettingsForm({ initialData }: { initialData: WhatsAppSet
         </div>
         <p className="text-[11px] text-muted-foreground -mt-1">
           Solo los miembros con estos planes reciben el recordatorio. Si marcas todos, los planes nuevos se incluyen automáticamente.
-          Los pases de un día nunca reciben recordatorio.
         </p>
 
         {plans.length === 0 ? (

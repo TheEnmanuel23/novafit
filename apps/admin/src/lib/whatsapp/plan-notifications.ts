@@ -320,7 +320,6 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
   const businessName = await getBusinessName(supabase)
 
   for (const mp of plans as PlanRow[]) {
-    if (isDayPass(mp.plan?.key)) { skip('day_pass'); continue }
     if (settings.planIds && !settings.planIds.includes(mp.plan_id)) { skip('plan_not_selected'); continue }
     if (renewed.has(mp.member_id)) { skip('already_renewed'); continue }
     const remaining = (mp.visits_purchased || 0) - (mp.visits_used || 0)

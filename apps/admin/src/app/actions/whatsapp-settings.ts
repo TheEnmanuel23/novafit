@@ -22,12 +22,11 @@ export type WhatsAppSettings = {
   plans: WhatsAppSettingsPlan[]
 }
 
-/** Day passes are never reminded, so they are not offered. */
+/** Every plan is offered, day passes included; staff decide which ones get reminders. */
 async function fetchPlans(supabase: Awaited<ReturnType<typeof createServerClient>>): Promise<WhatsAppSettingsPlan[]> {
   const { data, error } = await supabase
     .from('plans')
     .select('id, description, visits_included, expiration_days, active')
-    .neq('key', 'day')
     .order('active', { ascending: false })
     .order('description', { ascending: true })
 

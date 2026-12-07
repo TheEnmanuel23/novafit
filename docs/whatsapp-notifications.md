@@ -9,7 +9,7 @@ NovaFit sends WhatsApp messages to members through Meta's **WhatsApp Cloud API**
 | Staff taps **WhatsApp** on a member profile | `novafit_estado_plan_v2` | `sendPlanStatusWhatsAppAction` |
 | A member writes `ESTADO`, `ALTA` or `BAJA` | free-form reply | `POST /api/whatsapp/webhook` |
 
-Messages go to members who have a phone number and haven't replied BAJA (`whatsapp_opt_in`, on by default). Purchase confirmations are always sent. Expiry reminders also need `whatsapp_reminders = true`, which the member controls with the **Recordatorios por WhatsApp** switch on their profile in the member app (on by default). BAJA stops everything, and ALTA turns everything back on. Day passes (`plans.key = 'day'`) are skipped. A reminder is skipped when the member already has a later plan. Every message is logged in `whatsapp_messages`. A unique index there means each plan gets at most one purchase message and one expiry reminder, even if the cron runs twice.
+Messages go to members who have a phone number and haven't replied BAJA (`whatsapp_opt_in`, on by default). Purchase confirmations are always sent. Expiry reminders also need `whatsapp_reminders = true`, which the member controls with the **Recordatorios por WhatsApp** switch on their profile in the member app (on by default). BAJA stops everything, and ALTA turns everything back on. Day passes (`plans.key = 'day'`) never get a purchase confirmation, but they can be ticked for expiry reminders on the WhatsApp settings page. A reminder is skipped when the member already has a later plan. Every message is logged in `whatsapp_messages`. A unique index there means each plan gets at most one purchase message and one expiry reminder, even if the cron runs twice.
 
 ## Code map
 
