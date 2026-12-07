@@ -5,7 +5,7 @@ NovaFit sends WhatsApp messages to members through Meta's **WhatsApp Cloud API**
 | When | Template | Trigger |
 | --- | --- | --- |
 | A member buys or renews a plan | `novafit_plan_registrado_v2` | `registerMember` / `assignPlanAction` (runs after the response with `after()`) |
-| A plan expires in N days (default 3) | `novafit_plan_por_vencer_v2` | Vercel Cron → `GET /api/cron/whatsapp-reminders`, daily at 8:00 AM Managua |
+| A plan expires in N days (default 3; days and plans chosen in the admin app under user menu → WhatsApp) | `novafit_plan_por_vencer_v2` | Vercel Cron → `GET /api/cron/whatsapp-reminders`, daily at 8:00 AM Managua |
 | Staff taps **WhatsApp** on a member profile | `novafit_estado_plan_v2` | `sendPlanStatusWhatsAppAction` |
 | A member writes `ESTADO`, `ALTA` or `BAJA` | free-form reply | `POST /api/whatsapp/webhook` |
 
@@ -32,7 +32,7 @@ Messages go to members who have a phone number and haven't replied BAJA (`whatsa
 | `CRON_SECRET` | yes | Random string, 16+ characters. Vercel sends it to the cron route automatically |
 | `SUPABASE_SECRET_KEY` | yes | Already used by the app; the cron and webhook need it |
 | `NEXT_PUBLIC_MEMBER_APP_URL` | yes | Already used by the admin share/QR link. Also the portal link shown in WhatsApp messages: `https://dev-app.novafitnic.com` in dev/preview, `https://app.novafitnic.com` in production |
-| `WHATSAPP_EXPIRY_REMINDER_DAYS` | no | Fallback only. The days are set in the admin app (Settings → Info de Empresa → Aviso de vencimiento); default `3` |
+| `WHATSAPP_EXPIRY_REMINDER_DAYS` | no | Fallback only. The days are set in the admin app (user menu → WhatsApp); default `3` |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | no | Default `es`; must match the language the templates were approved in |
 | `WHATSAPP_DEFAULT_COUNTRY_CODE` | no | Default `505` |
 | `WHATSAPP_API_VERSION` | no | Default `v23.0` |

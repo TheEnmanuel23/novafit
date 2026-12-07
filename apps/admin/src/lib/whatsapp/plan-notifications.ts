@@ -33,6 +33,7 @@ interface MemberRow {
 interface PlanRow {
   id: string
   member_id: string
+  plan_id: string
   visits_purchased: number
   visits_used: number
   starts_at: string
@@ -83,17 +84,34 @@ export function getWhatsAppClient(): WhatsAppClient | null {
 
 const DEFAULT_REMINDER_DAYS = 3
 
-/**
- * Days before expiry to send the reminder. Staff change it in Settings > Info de Empresa
- * (business_settings.whatsapp_reminder_days). Falls back to WHATSAPP_EXPIRY_REMINDER_DAYS, then 3.
- */
-export async function getExpiryReminderDays(supabase: Db): Promise<number> {
-  const { data } = await supabase.from('business_settings').select('whatsapp_reminder_days').eq('id', 1).maybeSingle()
-  const fromDb = Number(data?.whatsapp_reminder_days)
-  if (Number.isInteger(fromDb) && fromDb >= 1) return fromDb
+export interface ReminderSettings {
+  days: number
+  /** Plans that get reminders; null means every plan. */
+  planIds: string[] | null
+}
 
+/**
+ * Reminder settings, edited by staff in Settings > WhatsApp (business_settings).
+ * Days fall back to WHATSAPP_EXPIRY_REMINDER_DAYS, then 3.
+ */
+export async function getReminderSettings(supabase: Db): Promise<ReminderSettings> {
+  const { data } = await supabase
+    .from('business_settings')
+    .select('whatsapp_reminder_days, whatsapp_reminder_plan_ids')
+    .eq('id', 1)
+    .maybeSingle()
+
+  const fromDb = Number(data?.whatsapp_reminder_days)
   const fromEnv = parseInt(process.env['WHATSAPP_EXPIRY_REMINDER_DAYS'] || '', 10)
-  return Number.isFinite(fromEnv) && fromEnv >= 1 ? fromEnv : DEFAULT_REMINDER_DAYS
+  const days =
+    Number.isInteger(fromDb) && fromDb >= 1
+      ? fromDb
+      : Number.isFinite(fromEnv) && fromEnv >= 1
+        ? fromEnv
+        : DEFAULT_REMINDER_DAYS
+
+  const planIds: unknown = data?.whatsapp_reminder_plan_ids
+  return { days, planIds: Array.isArray(planIds) ? (planIds as string[]) : null }
 }
 
 /**
@@ -250,13 +268,15 @@ export interface ReminderRunSummary {
 
 /**
  * Daily job: reminds opted-in members whose plan expires in N days
- * (configurable in business settings, default 3) and who haven't renewed yet.
+ * (days and plans configurable in Settings > WhatsApp, default 3 days / all plans)
+ * and who haven't renewed yet.
  */
 export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummary> {
   const appDate = now ?? (await getAppDate())
   const today = getTodayYYYYMMDD(appDate)
   const supabase = createServiceClient()
-  const target = addDaysYMD(today, await getExpiryReminderDays(supabase))
+  const settings = await getReminderSettings(supabase)
+  const target = addDaysYMD(today, settings.days)
   const summary: ReminderRunSummary = {
     date: today,
     targetExpirationDate: target,
@@ -277,7 +297,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
 
   const { data: plans, error } = await supabase
     .from('member_plans')
-    .select('id, member_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in, whatsapp_reminders)')
+    .select('id, member_id, plan_id, visits_purchased, visits_used, starts_at, expiration_date, plan:plans(description, key), member:members!member_id(name, username, phone, deleted, whatsapp_opt_in, whatsapp_reminders)')
     .eq('status', 'active')
     .gte('expiration_date', parseDateOnly(target).toISOString())
     .lte('expiration_date', parseDateEnd(target).toISOString())
@@ -301,6 +321,7 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
 
   for (const mp of plans as PlanRow[]) {
     if (isDayPass(mp.plan?.key)) { skip('day_pass'); continue }
+    if (settings.planIds && !settings.planIds.includes(mp.plan_id)) { skip('plan_not_selected'); continue }
     if (renewed.has(mp.member_id)) { skip('already_renewed'); continue }
     const remaining = (mp.visits_purchased || 0) - (mp.visits_used || 0)
     if (remaining <= 0) { skip('no_visits_left'); continue }

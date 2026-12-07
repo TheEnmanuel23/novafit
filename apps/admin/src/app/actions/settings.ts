@@ -27,11 +27,6 @@ export async function updateBusinessSettings(prevState: any, formData: FormData)
   const phone = formData.get('phone') as string
   const address = formData.get('address') as string
   const logo = formData.get('logo') as File | null
-  const reminderDays = parseInt(String(formData.get('whatsapp_reminder_days') ?? ''), 10)
-
-  if (!Number.isInteger(reminderDays) || reminderDays < 1 || reminderDays > 30) {
-    return { error: 'Los días de aviso por WhatsApp deben estar entre 1 y 30.' }
-  }
 
   const supabase = await createServerClient()
   let logoUrl = formData.get('existingLogo') as string
@@ -64,7 +59,6 @@ export async function updateBusinessSettings(prevState: any, formData: FormData)
       phone,
       address,
       logo_url: logoUrl,
-      whatsapp_reminder_days: reminderDays,
       updated_at: (await getAppDate()).toISOString()
     })
 

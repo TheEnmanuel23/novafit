@@ -9,7 +9,6 @@ type BusinessSettingsData = {
   phone?: string | null
   address?: string | null
   logo_url?: string | null
-  whatsapp_reminder_days?: number | null
 } | null
 
 export function BusinessSettingsForm({ initialData }: { initialData: BusinessSettingsData }) {
@@ -139,26 +138,6 @@ export function BusinessSettingsForm({ initialData }: { initialData: BusinessSet
           defaultValue={initialData?.address || ''}
           className="input min-h-[100px] py-3 bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl resize-none" 
         />
-      </div>
-
-      <div className="input-group">
-        <label className="input-label" htmlFor="whatsapp_reminder_days">Aviso de vencimiento por WhatsApp (días antes)</label>
-        <input
-          id="whatsapp_reminder_days"
-          name="whatsapp_reminder_days"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={30}
-          step={1}
-          defaultValue={initialData?.whatsapp_reminder_days ?? 3}
-          aria-describedby="whatsapp_reminder_days-hint"
-          className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl tabular-nums"
-          required
-        />
-        <p id="whatsapp_reminder_days-hint" className="text-[11px] text-muted-foreground mt-1">
-          Cuántos días antes de que venza su plan se envía el recordatorio a los miembros. Entre 1 y 30.
-        </p>
       </div>
 
       <div className="flex gap-3 mt-4">
