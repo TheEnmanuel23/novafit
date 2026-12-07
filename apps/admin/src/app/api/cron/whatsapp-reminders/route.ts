@@ -7,6 +7,7 @@ export const maxDuration = 60
 /**
  * Daily WhatsApp expiry reminders. Called by Vercel Cron (see vercel.json),
  * which sends `Authorization: Bearer $CRON_SECRET`.
+ * Add `?dryRun=1` to preview the recipients without sending.
  */
 export async function GET(request: NextRequest) {
   const secret = process.env['CRON_SECRET']
@@ -15,7 +16,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const summary = await sendExpiryReminders()
+    // ?dryRun=1 lists who would be reminded without sending anything
+    const dryRun = ['1', 'true'].includes(request.nextUrl.searchParams.get('dryRun') ?? '')
+    const summary = await sendExpiryReminders({ dryRun })
     return NextResponse.json(summary)
   } catch (error: unknown) {
     console.error('[Cron:whatsapp-reminders] Failed:', error)

@@ -12,6 +12,7 @@ import {
   PLAN_TEMPLATES,
   WhatsAppClient,
   getWhatsAppConfig,
+  normalizePhone,
   samePhone,
   type InboundMessage,
   type StatusUpdate,
@@ -264,6 +265,9 @@ export interface ReminderRunSummary {
   sent: number
   skipped: Record<string, number>
   failed: number
+  /** True when nothing was sent; `wouldSend` lists who would get a reminder. */
+  dryRun: boolean
+  wouldSend: string[]
 }
 
 /**
@@ -271,8 +275,11 @@ export interface ReminderRunSummary {
  * (days and plans configurable in Settings > WhatsApp, default 3 days / all plans)
  * and who haven't renewed yet.
  */
-export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummary> {
-  const appDate = now ?? (await getAppDate())
+export async function sendExpiryReminders(
+  options: { now?: Date; dryRun?: boolean } = {}
+): Promise<ReminderRunSummary> {
+  const dryRun = options.dryRun === true
+  const appDate = options.now ?? (await getAppDate())
   const today = getTodayYYYYMMDD(appDate)
   const supabase = createServiceClient()
   const settings = await getReminderSettings(supabase)
@@ -284,13 +291,16 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
     sent: 0,
     skipped: {},
     failed: 0,
+    dryRun,
+    wouldSend: [],
   }
   const skip = (reason: string) => {
     summary.skipped[reason] = (summary.skipped[reason] || 0) + 1
   }
 
-  const client = getWhatsAppClient()
-  if (!client) {
+  // A dry run sends nothing, so it works even before WhatsApp credentials are set.
+  const client = dryRun ? null : getWhatsAppClient()
+  if (!dryRun && !client) {
     skip('not_configured')
     return summary
   }
@@ -319,6 +329,15 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
 
   const businessName = await getBusinessName(supabase)
 
+  // Plans that already got (or are getting) their reminder
+  const { data: alreadyRows } = await supabase
+    .from('whatsapp_messages')
+    .select('member_plan_id')
+    .eq('kind', 'plan_expiring')
+    .in('status', ['pending', 'sent'])
+    .in('member_plan_id', (plans as PlanRow[]).map((p) => p.id))
+  const alreadySent = new Set((alreadyRows ?? []).map((r: { member_plan_id: string }) => r.member_plan_id))
+
   for (const mp of plans as PlanRow[]) {
     if (settings.planIds && !settings.planIds.includes(mp.plan_id)) { skip('plan_not_selected'); continue }
     if (renewed.has(mp.member_id)) { skip('already_renewed'); continue }
@@ -329,7 +348,14 @@ export async function sendExpiryReminders(now?: Date): Promise<ReminderRunSummar
     if (mp.member?.whatsapp_reminders === false) { skip('reminders_off'); continue }
     const member = mp.member as MemberRow & { phone: string }
 
-    const outcome = await sendLoggedTemplate(supabase, client, {
+    if (dryRun) {
+      if (alreadySent.has(mp.id)) { skip('already_sent'); continue }
+      if (!normalizePhone(member.phone, process.env['WHATSAPP_DEFAULT_COUNTRY_CODE'] || '505')) { skip('invalid_phone'); continue }
+      summary.wouldSend.push(`${member.name} · ${mp.plan?.description ?? 'plan'} · vence ${periodDate(mp.expiration_date)}`)
+      continue
+    }
+
+    const outcome = await sendLoggedTemplate(supabase, client as WhatsAppClient, {
       memberId: mp.member_id,
       memberPlanId: mp.id,
       kind: 'plan_expiring',

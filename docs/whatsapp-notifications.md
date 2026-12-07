@@ -106,3 +106,7 @@ Puedes consultarlo cuando quieras en {{7}} desde tu perfil. Si tienes dudas, esc
 
 - **In the app:** user menu → WhatsApp → **Mensajes enviados** shows a monthly total by type (confirmations, reminders, status, replies) with delivered/read/failed counts and the latest 30 messages. It counts what this app sent. Delivered/read need the webhook configured.
 - **In Meta:** WhatsApp Manager → **Estadísticas** (Insights) for the official message counts, and **Facturación** (Billing) for what is charged. The templates list also has a **Mensajes enviados** column per template.
+
+## Preview before sending
+
+`GET /api/cron/whatsapp-reminders?dryRun=1` (same `Authorization: Bearer $CRON_SECRET`) sends nothing and returns `wouldSend`, the members who would be reminded today, plus the usual `skipped` reasons. Use it before the first production run.
