@@ -1,0 +1,46 @@
+{
+  "planPurchased": {
+    "name": "novafit_plan_registrado_v2",
+    "category": "UTILITY",
+    "body": "Hola {{1}}, registramos tu plan {{2}} en {{3}}.\n\nInicio: {{4}}\nVencimiento: {{5}}\nVisitas disponibles: {{6}}\n\nPuedes revisar tu plan y tus visitas cuando quieras en {{7}} desde tu perfil.\n\nGracias por entrenar con nosotros.",
+    "footer": "Responde BAJA para dejar de recibir estos mensajes.",
+    "example": [
+      "María",
+      "Mensual",
+      "NovaFit",
+      "5 de diciembre de 2026",
+      "4 de enero de 2027",
+      "30",
+      "https://app.novafitnic.com"
+    ]
+  },
+  "planExpiring": {
+    "name": "novafit_plan_por_vencer_v2",
+    "category": "UTILITY",
+    "body": "Hola {{1}}, te recordamos que tu plan {{2}} en {{3}} vence el {{4}}.\n\nVisitas disponibles: {{5}}\n\nPuedes revisar tu plan y tus visitas en {{6}} desde tu perfil, y renovarlo en recepción para mantener tu acceso sin interrupciones.",
+    "footer": "Responde BAJA para dejar de recibir estos mensajes.",
+    "example": [
+      "María",
+      "Mensual",
+      "NovaFit",
+      "8 de diciembre de 2026",
+      "4",
+      "https://app.novafitnic.com"
+    ]
+  },
+  "planStatus": {
+    "name": "novafit_estado_plan_v2",
+    "category": "UTILITY",
+    "body": "Hola {{1}}, este es el estado de tu plan en {{2}}.\n\nPlan: {{3}}\nEstado: {{4}}\nVisitas disponibles: {{5}}\nVencimiento: {{6}}\n\nPuedes consultarlo cuando quieras en {{7}} desde tu perfil. Si tienes dudas, escríbenos por este medio.",
+    "footer": "Responde BAJA para dejar de recibir estos mensajes.",
+    "example": [
+      "María",
+      "NovaFit",
+      "Mensual",
+      "Activo",
+      "12",
+      "4 de enero de 2027",
+      "https://app.novafitnic.com"
+    ]
+  }
+}
