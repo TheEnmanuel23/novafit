@@ -15,6 +15,7 @@ import { getAppDate } from '@novafit/supabase/src/utils/date'
 import { EditPlanModal } from '@/components/EditPlanModal'
 import { ShareMemberAppModal } from '@/components/ShareMemberAppModal'
 import { AuthorizePasswordResetButton } from '@/components/AuthorizePasswordResetButton'
+import { SendWhatsAppStatusButton } from '@/components/SendWhatsAppStatusButton'
 import { MemberProfileCards } from '@novafit/ui'
 
 export default async function MemberDetailsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -71,6 +72,11 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
           <AuthorizePasswordResetButton
             memberId={member.member_id}
             isAllowed={Boolean((member as any).password_reset_allowed)}
+          />
+          <SendWhatsAppStatusButton
+            memberId={member.member_id}
+            optedIn={Boolean(member.whatsapp_opt_in)}
+            hasPhone={Boolean(member.phone)}
           />
           <ShareMemberAppModal member={member as any} />
           <EditMemberModal member={member} />

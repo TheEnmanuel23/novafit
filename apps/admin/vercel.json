@@ -6,6 +6,11 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": false
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/whatsapp-reminders",
+      "schedule": "0 14 * * *"
+    }
+  ]
 }
-

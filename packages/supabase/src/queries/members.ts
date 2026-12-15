@@ -297,6 +297,7 @@ export async function createMember(
     phone?: string
     username: string
     qr_code: string
+    whatsapp_opt_in?: boolean
   }
 ): Promise<Member> {
   const cleanName = input.name.trim().replace(/\s+/g, ' ')
@@ -306,6 +307,13 @@ export async function createMember(
     .insert({ name: cleanName, phone: cleanPhone,
       username: input.username.toUpperCase().trim(),
       qr_code: input.qr_code,
+      ...(input.whatsapp_opt_in !== undefined
+        ? {
+            whatsapp_opt_in: input.whatsapp_opt_in,
+            whatsapp_opt_in_at: new Date().toISOString(),
+            whatsapp_opt_in_source: 'staff',
+          }
+        : {}),
     })
     .select()
     .single()
@@ -333,15 +341,35 @@ export async function updateMemberDetails(
   memberId: string,
   input: { name: string
     phone?: string
+    whatsapp_opt_in?: boolean
   },
   staffId: string
 ): Promise<void> {
   const appDate = await getAppDate();
   const cleanName = input.name.trim().replace(/\s+/g, ' ')
   const cleanPhone = input.phone?.trim() || null
+
+  // Only touch the opt-in timestamp when the value actually changes
+  let optInFields: Record<string, unknown> = {}
+  if (input.whatsapp_opt_in !== undefined) {
+    const { data: current } = await supabase
+      .from('members')
+      .select('whatsapp_opt_in')
+      .eq('member_id', memberId)
+      .maybeSingle()
+    if (!current || current.whatsapp_opt_in !== input.whatsapp_opt_in) {
+      optInFields = {
+        whatsapp_opt_in: input.whatsapp_opt_in,
+        whatsapp_opt_in_at: appDate.toISOString(),
+        whatsapp_opt_in_source: 'staff',
+      }
+    }
+  }
+
   const { error } = await supabase
     .from('members')
     .update({ name: cleanName, phone: cleanPhone,
+      ...optInFields,
       updated_by: staffId,
       updated_at: appDate.toISOString(),
     })

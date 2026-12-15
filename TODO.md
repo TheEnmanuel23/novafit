@@ -3,7 +3,6 @@
 Legend: `[ ]` pending · `[~]` in progress · `[x]` done
 
 ## 🔥 Priority
-- [ ] Integrate PostHog
 - [ ] Create bot of whatsapp to reply and send messages to users to let them know about their pending visits, expiration dates, etc.
 
 ## Ideas/Backlog
@@ -13,3 +12,4 @@ Legend: `[ ]` pending · `[~]` in progress · `[x]` done
 ## Done
 - [x] Change the UI of the main consumer app to show the list of visits friendly
 - [x] Create TODO.md
+- [x] Integrate PostHog

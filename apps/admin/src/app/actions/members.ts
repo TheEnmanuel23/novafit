@@ -4,8 +4,22 @@ import { getAppDate, getTodayYYYYMMDD, parseDateOnly, parseDateEnd, calcExpirati
 import { createServerClient } from '@novafit/supabase/src/server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { getCurrentStaff, hasRole } from '@novafit/supabase'
 import { generateUniqueUsername, createMember, updateMemberDetails, softDeleteMember, findDuplicateMembers } from '@novafit/supabase/src/queries/members'
+import { notifyPlanPurchased, sendPlanStatus } from '@/lib/whatsapp/plan-notifications'
+
+/** Sends the plan confirmation after the response so WhatsApp never slows down or breaks the sale. */
+function queuePlanPurchasedNotification(memberPlanId: string) {
+  after(async () => {
+    try {
+      const outcome = await notifyPlanPurchased(memberPlanId)
+      console.info(`[MembersAction:whatsapp] plan_purchased ${memberPlanId}: ${outcome.status}${outcome.reason ? ` (${outcome.reason})` : ''}`)
+    } catch (error) {
+      console.error(`[MembersAction:whatsapp] plan_purchased ${memberPlanId} failed:`, error)
+    }
+  })
+}
 
 export async function registerMember(prevState: any, formData: FormData) {
   console.info(`[MembersAction:registerMember] Starting registration`)
@@ -20,6 +34,7 @@ export async function registerMember(prevState: any, formData: FormData) {
     
     const name = (formData.get('name') as string)?.trim().replace(/\s+/g, ' ')
     const phone = (formData.get('phone') as string)?.trim()
+    const whatsappOptIn = formData.get('whatsapp_opt_in') === 'on'
     const planId = formData.get('plan_id') as string
     
     // Custom overrides
@@ -54,7 +69,8 @@ export async function registerMember(prevState: any, formData: FormData) {
     // 3. Create Member
     const member = await createMember(supabase, { name, phone,
       username,
-      qr_code: qrCode
+      qr_code: qrCode,
+      whatsapp_opt_in: whatsappOptIn,
     })
 
     // 4. Create member_plans record with custom values and starts_at
@@ -90,6 +106,8 @@ export async function registerMember(prevState: any, formData: FormData) {
 
     if (txError) throw new Error(`Error registrando pago: ${txError.message}`)
 
+    queuePlanPurchasedNotification(memberPlan.id)
+
     const appDate = await getAppDate()
     const isFutureStart = startsAtStr > getTodayYYYYMMDD(appDate)
     const registerVisit = formData.get('register_visit') === 'on'
@@ -123,6 +141,7 @@ export async function updateMemberAction(prevState: any, formData: FormData) {
     
     const name = (formData.get('name') as string)?.trim().replace(/\s+/g, ' ')
     const phone = (formData.get('phone') as string)?.trim()
+    const whatsappOptIn = formData.get('whatsapp_opt_in') === 'on'
     
     if (!memberId || !name) {
       return { error: 'ID y Nombre son requeridos.' }
@@ -131,7 +150,7 @@ export async function updateMemberAction(prevState: any, formData: FormData) {
     await updateMemberDetails(
       supabase,
       memberId,
-      { name, phone},
+      { name, phone, whatsapp_opt_in: whatsappOptIn },
       staff.id
     )
     console.info(`[MembersAction:updateMemberAction] Successfully updated member: ${memberId}`)
@@ -202,7 +221,7 @@ export async function assignPlanAction(prevState: any, formData: FormData) {
     
     const { processRecharge } = await import('@novafit/supabase/src/queries/member-plans')
     
-    await processRecharge(supabase, {
+    const { newPlan } = await processRecharge(supabase, {
       memberId,
       planId,
       amountPaid: isNaN(customPrice) ? 0 : customPrice,
@@ -212,6 +231,7 @@ export async function assignPlanAction(prevState: any, formData: FormData) {
       customVisitsUsed,
       customDays: isNaN(customDays) ? undefined : customDays
     })
+    queuePlanPurchasedNotification(newPlan.id)
 
     const appDate = await getAppDate()
     const isFutureStart = !!(startsAtStr && startsAtStr > getTodayYYYYMMDD(appDate))
@@ -363,4 +383,36 @@ export async function toggleMemberPasswordResetAction(memberId: string, allow: b
 
   revalidatePath(`/members/${memberId}`)
   return { success: true, allowed: allow }
+}
+
+const WHATSAPP_SKIP_MESSAGES: Record<string, string> = {
+  not_configured: 'WhatsApp no está configurado todavía.',
+  not_opted_in: 'El miembro no ha aceptado recibir mensajes por WhatsApp.',
+  no_phone: 'El miembro no tiene teléfono registrado.',
+  invalid_phone: 'El teléfono del miembro no es válido para WhatsApp.',
+  no_plan: 'El miembro no tiene un plan registrado.',
+  member_not_found: 'Miembro no encontrado.',
+}
+
+export async function sendPlanStatusWhatsAppAction(memberId: string) {
+  console.info(`[MembersAction:sendPlanStatusWhatsAppAction] Sending plan status to ${memberId}`)
+  const supabase = await createServerClient()
+
+  try {
+    const staff = await getCurrentStaff(supabase)
+    if (!staff || !(await hasRole(staff, 'manage_members'))) {
+      console.warn(`[MembersAction:sendPlanStatusWhatsAppAction] Unauthorized access attempt`)
+      throw new Error('No tienes permisos para enviar mensajes a miembros.')
+    }
+
+    const outcome = await sendPlanStatus(memberId, staff.id)
+    if (outcome.status === 'sent') return { success: true }
+    if (outcome.status === 'skipped') {
+      return { error: WHATSAPP_SKIP_MESSAGES[outcome.reason || ''] || 'No se envió el mensaje.' }
+    }
+    return { error: `No se pudo enviar el mensaje: ${outcome.reason || 'error desconocido'}` }
+  } catch (error: any) {
+    console.error(`[MembersAction:sendPlanStatusWhatsAppAction] Error:`, error)
+    return { error: error.message || 'Error inesperado al enviar el mensaje.' }
+  }
 }

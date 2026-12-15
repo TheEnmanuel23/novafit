@@ -375,6 +375,45 @@ export async function updateMyMemberProfile(formData: FormData): Promise<{
   }
 }
 
+/**
+ * Lets the signed-in member turn WhatsApp plan-expiry reminders on or off.
+ * Purchase/renewal confirmations are not affected (they stop only with BAJA).
+ */
+export async function updateMyWhatsAppReminders(enabled: boolean): Promise<{ success?: true; error?: string }> {
+  try {
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user || !user.email?.endsWith('@member.novafit.local')) {
+      return { error: 'Sesión no válida. Por favor inicia sesión nuevamente.' }
+    }
+
+    const username = user.email.replace('@member.novafit.local', '').toUpperCase()
+    const appDate = await getAppDate()
+    const adminClient = createServiceClient()
+    const { data, error } = await adminClient
+      .from('members')
+      .update({ whatsapp_reminders: enabled, updated_at: appDate.toISOString() })
+      .eq('username', username)
+      .eq('deleted', false)
+      .select('member_id')
+      .maybeSingle()
+
+    if (error || !data) {
+      console.error('[MemberAuth:updateMyWhatsAppReminders] Update error:', error)
+      return { error: 'No se pudo guardar tu preferencia. Intenta nuevamente.' }
+    }
+
+    revalidatePath('/', 'layout')
+    return { success: true }
+  } catch (err) {
+    console.error('[MemberAuth:updateMyWhatsAppReminders] Unexpected error:', err)
+    return { error: 'Ocurrió un error inesperado. Intenta nuevamente.' }
+  }
+}
+
 export async function checkPasswordResetEligibility(rawUsername: string): Promise<{
   error?: string
   mode?: 'admin_unlocked' | 'self_service'

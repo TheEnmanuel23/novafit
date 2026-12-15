@@ -109,6 +109,20 @@ export function NewMemberForm({ plans }: NewMemberFormProps) {
             )}
           </div>
         </div>
+
+        <label htmlFor="whatsapp_opt_in" className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-3 cursor-pointer">
+          <input
+            type="checkbox"
+            id="whatsapp_opt_in"
+            name="whatsapp_opt_in"
+            defaultChecked
+            className="mt-0.5 w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">Enviar mensajes por WhatsApp</span>
+            <span className="text-[11px] text-muted-foreground">Confirmación al comprar o renovar un plan. Los recordatorios de vencimiento los activa o desactiva el miembro desde su perfil. Requiere teléfono.</span>
+          </span>
+        </label>
       </section>
 
       <section className="glass p-5 flex flex-col gap-4">

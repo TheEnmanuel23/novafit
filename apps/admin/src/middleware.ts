@@ -2,7 +2,8 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 // Public routes that don't require authentication
-const PUBLIC_ROUTES = ['/login', '/signup', '/checkin', '/forgot-password', '/auth/callback']
+// /api/cron and /api/whatsapp authenticate with their own secrets (CRON_SECRET, Meta signature)
+const PUBLIC_ROUTES = ['/login', '/signup', '/checkin', '/forgot-password', '/auth/callback', '/api/cron', '/api/whatsapp']
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
