@@ -6,20 +6,55 @@ import type { MemberPlan } from '@novafit/types'
 import { updatePlanAction } from '@/app/actions/members'
 import { toPeriodYYYYMMDD } from '@novafit/supabase/src/utils/date'
 
-export function EditPlanModal({ memberPlan, memberId }: { memberPlan: MemberPlan, memberId: string }) {
+/**
+ * The button only tracks open/closed. The dialog (and therefore all of its form state) is mounted
+ * on open, so every time it opens it is seeded from the latest `memberPlan` row. Keeping the form
+ * mounted while closed let stale dates/visits from the first render overwrite newer edits made
+ * from another card showing the same row (Plan Activo vs Historial de Planes).
+ */
+type EditablePlan = MemberPlan & { plan?: { expiration_days?: number } | null }
+
+export function EditPlanModal({ memberPlan, memberId }: { memberPlan: EditablePlan, memberId: string }) {
   const [isOpen, setIsOpen] = useState(false)
+
+  return (
+    <>
+      <button 
+        onClick={() => setIsOpen(true)}
+        className="w-8 h-8 flex items-center justify-center rounded-full bg-surface hover:bg-surface-hover transition-colors"
+        title="Editar Plan"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+
+      {isOpen && (
+        <EditPlanDialog memberPlan={memberPlan} memberId={memberId} onClose={() => setIsOpen(false)} />
+      )}
+    </>
+  )
+}
+
+function EditPlanDialog({
+  memberPlan,
+  memberId,
+  onClose,
+}: {
+  memberPlan: EditablePlan
+  memberId: string
+  onClose: () => void
+}) {
   const [state, formAction, pending] = useActionState(updatePlanAction, null)
 
   useEffect(() => {
     if (state?.success) {
-      setIsOpen(false)
+      onClose()
     }
-  }, [state])
+  }, [state, onClose])
 
-  const defaultStart = toPeriodYYYYMMDD((memberPlan as any).starts_at)
+  const defaultStart = toPeriodYYYYMMDD(memberPlan.starts_at)
   const defaultEnd = toPeriodYYYYMMDD(memberPlan.expiration_date)
 
-  let initialDuration = (memberPlan as any).plan?.expiration_days
+  let initialDuration = memberPlan.plan?.expiration_days ?? 0
   if (defaultStart && defaultEnd) {
     initialDuration = differenceInCalendarDays(parseISO(defaultEnd), parseISO(defaultStart))
   }
@@ -55,21 +90,11 @@ export function EditPlanModal({ memberPlan, memberId }: { memberPlan: MemberPlan
   }
 
   return (
-    <>
-      <button 
-        onClick={() => setIsOpen(true)}
-        className="w-8 h-8 flex items-center justify-center rounded-full bg-surface hover:bg-surface-hover transition-colors"
-        title="Editar Plan"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      </button>
-
-      {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in p-4">
           <div className="bg-background border border-border w-full max-w-md rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold">Editar Plan</h2>
-              <button onClick={() => setIsOpen(false)} className="text-muted-foreground hover:text-white">
+              <button onClick={onClose} className="text-muted-foreground hover:text-white">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
               </button>
             </div>
@@ -169,7 +194,7 @@ export function EditPlanModal({ memberPlan, memberId }: { memberPlan: MemberPlan
               </div>
 
               <div className="mt-4 flex gap-3">
-                <button type="button" onClick={() => setIsOpen(false)} className="btn btn-secondary flex-1 h-12 rounded-xl">
+                <button type="button" onClick={onClose} className="btn btn-secondary flex-1 h-12 rounded-xl">
                   Cancelar
                 </button>
                 <button type="submit" disabled={pending} className="btn btn-primary flex-1 h-12 rounded-xl">
@@ -179,7 +204,5 @@ export function EditPlanModal({ memberPlan, memberId }: { memberPlan: MemberPlan
             </form>
           </div>
         </div>
-      )}
-    </>
   )
 }
