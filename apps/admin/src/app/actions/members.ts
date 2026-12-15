@@ -9,6 +9,11 @@ import { getCurrentStaff, hasRole } from '@novafit/supabase'
 import { generateUniqueUsername, createMember, updateMemberDetails, softDeleteMember, findDuplicateMembers } from '@novafit/supabase/src/queries/members'
 import { notifyPlanPurchased, sendPlanStatus } from '@/lib/whatsapp/plan-notifications'
 
+/** Message of a caught value, falling back to a generic Spanish message. */
+function errorMessage(error: unknown, fallback: string): string {
+  return (error as { message?: string } | null)?.message || fallback
+}
+
 /** Sends the plan confirmation after the response so WhatsApp never slows down or breaks the sale. */
 function queuePlanPurchasedNotification(memberPlanId: string) {
   after(async () => {
@@ -21,7 +26,7 @@ function queuePlanPurchasedNotification(memberPlanId: string) {
   })
 }
 
-export async function registerMember(prevState: any, formData: FormData) {
+export async function registerMember(prevState: unknown, formData: FormData) {
   console.info(`[MembersAction:registerMember] Starting registration`)
   const supabase = await createServerClient()
   
@@ -118,16 +123,16 @@ export async function registerMember(prevState: any, formData: FormData) {
     }
 
     console.info(`[MembersAction:registerMember] Successfully registered member: ${member.member_id}`)
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:registerMember] Error:`, error)
-    return { error: error.message || 'Error inesperado al registrar.' }
+    return { error: errorMessage(error, 'Error inesperado al registrar.') }
   }
 
   // Redirect to members list
   redirect('/members')
 }
 
-export async function updateMemberAction(prevState: any, formData: FormData) {
+export async function updateMemberAction(prevState: unknown, formData: FormData) {
   const memberId = formData.get('member_id') as string
   console.info(`[MembersAction:updateMemberAction] Attempting to update member: ${memberId}`)
   const supabase = await createServerClient()
@@ -155,9 +160,9 @@ export async function updateMemberAction(prevState: any, formData: FormData) {
     )
     console.info(`[MembersAction:updateMemberAction] Successfully updated member: ${memberId}`)
 
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:updateMemberAction] Error:`, error)
-    return { error: error.message || 'Error inesperado al actualizar el miembro.' }
+    return { error: errorMessage(error, 'Error inesperado al actualizar el miembro.') }
   }
 
   // The caller can use the success state or we just let it finish.
@@ -181,16 +186,16 @@ export async function deactivateMemberAction(memberId: string) {
     await softDeleteMember(supabase, memberId, staff.id)
     console.info(`[MembersAction:deactivateMemberAction] Successfully deactivated member: ${memberId}`)
 
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:deactivateMemberAction] Error:`, error)
-    return { error: error.message || 'Error inesperado al desactivar el miembro.' }
+    return { error: errorMessage(error, 'Error inesperado al desactivar el miembro.') }
   }
 
   revalidatePath('/members')
   redirect('/members')
 }
 
-export async function assignPlanAction(prevState: any, formData: FormData) {
+export async function assignPlanAction(prevState: unknown, formData: FormData) {
   const memberId = formData.get('member_id') as string
   const planId = formData.get('plan_id') as string
   console.info(`[MembersAction:assignPlanAction] Assigning plan ${planId} to member ${memberId}`)
@@ -243,9 +248,9 @@ export async function assignPlanAction(prevState: any, formData: FormData) {
     }
     console.info(`[MembersAction:assignPlanAction] Successfully assigned plan`)
 
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:assignPlanAction] Error:`, error)
-    return { error: error.message || 'Error inesperado al asignar el plan.' }
+    return { error: errorMessage(error, 'Error inesperado al asignar el plan.') }
   }
 
   revalidatePath(`/members/${memberId}`)
@@ -253,7 +258,7 @@ export async function assignPlanAction(prevState: any, formData: FormData) {
   return { success: true }
 }
 
-export async function updatePlanAction(prevState: any, formData: FormData) {
+export async function updatePlanAction(prevState: unknown, formData: FormData) {
   const planId = formData.get('plan_id') as string
   const memberId = formData.get('member_id') as string
   console.info(`[MembersAction:updatePlanAction] Updating plan ${planId} for member ${memberId}`)
@@ -289,7 +294,7 @@ export async function updatePlanAction(prevState: any, formData: FormData) {
     
     const appDate = await getAppDate();
     
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from('member_plans')
       .update({
         visits_purchased: isNaN(visitsPurchased) ? undefined : visitsPurchased,
@@ -300,13 +305,19 @@ export async function updatePlanAction(prevState: any, formData: FormData) {
         updated_at: appDate.toISOString()
       })
       .eq('id', planId)
-      
+      .eq('member_id', memberId)
+      .select('id')
+
     if (error) throw new Error(error.message)
+    // An UPDATE that matches no visible row (RLS or wrong ids) returns no error — don't report success.
+    if (!updated || updated.length === 0) {
+      throw new Error('No se pudo guardar el plan: no se encontró el registro o no tienes permiso para modificarlo.')
+    }
     console.info(`[MembersAction:updatePlanAction] Successfully updated plan ${planId}`)
 
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:updatePlanAction] Error:`, error)
-    return { error: error.message || 'Error inesperado al editar el plan.' }
+    return { error: errorMessage(error, 'Error inesperado al editar el plan.') }
   }
 
   revalidatePath(`/members/${memberId}`)
@@ -332,9 +343,9 @@ export async function activateScheduledPlanAction(planId: string, memberId: stri
     })
 
     console.info(`[MembersAction:activateScheduledPlanAction] Successfully activated plan ${planId}`)
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:activateScheduledPlanAction] Error:`, error)
-    return { error: error.message || 'Error inesperado al activar el plan.' }
+    return { error: errorMessage(error, 'Error inesperado al activar el plan.') }
   }
 
   revalidatePath(`/members/${memberId}`)
@@ -376,9 +387,9 @@ export async function toggleMemberPasswordResetAction(memberId: string, allow: b
       .eq('member_id', memberId)
 
     if (error) throw new Error(error.message)
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:toggleMemberPasswordResetAction] Error:`, error)
-    return { error: error.message || 'Error al actualizar la autorización de contraseña.' }
+    return { error: errorMessage(error, 'Error al actualizar la autorización de contraseña.') }
   }
 
   revalidatePath(`/members/${memberId}`)
@@ -411,8 +422,8 @@ export async function sendPlanStatusWhatsAppAction(memberId: string) {
       return { error: WHATSAPP_SKIP_MESSAGES[outcome.reason || ''] || 'No se envió el mensaje.' }
     }
     return { error: `No se pudo enviar el mensaje: ${outcome.reason || 'error desconocido'}` }
-  } catch (error: any) {
+  } catch (error) {
     console.error(`[MembersAction:sendPlanStatusWhatsAppAction] Error:`, error)
-    return { error: error.message || 'Error inesperado al enviar el mensaje.' }
+    return { error: errorMessage(error, 'Error inesperado al enviar el mensaje.') }
   }
 }
