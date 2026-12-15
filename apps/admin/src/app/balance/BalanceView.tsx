@@ -3,7 +3,7 @@
 import { useState, useMemo, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { parseISO, startOfWeek, endOfWeek, format } from 'date-fns'
+import { parseISO, startOfWeek, endOfWeek, format, addDays, addWeeks, addMonths } from 'date-fns'
 import { formatInTimeZone } from 'date-fns-tz'
 import { es } from 'date-fns/locale'
 import type {
@@ -183,6 +183,28 @@ export function BalanceView({
   const [editCashNotes, setEditCashNotes] = useState('')
   const [editCashOpenedById, setEditCashOpenedById] = useState('')
   const [editCashError, setEditCashError] = useState<string | null>(null)
+
+  // Move the active period one step back (-1) or forward (+1), based on the selected frequency.
+  // All values are calendar-day strings, so no timezone conversion is involved.
+  const shiftPeriod = (direction: -1 | 1) => {
+    if (frequency === 'daily') {
+      setSelectedDay(format(addDays(parseISO(selectedDay), direction), 'yyyy-MM-dd'))
+    } else if (frequency === 'weekly') {
+      setSelectedDay(format(addWeeks(parseISO(selectedDay), direction), 'yyyy-MM-dd'))
+    } else if (frequency === 'monthly') {
+      setSelectedMonth(format(addMonths(parseISO(`${selectedMonth}-01`), direction), 'yyyy-MM'))
+    } else if (frequency === 'yearly') {
+      setSelectedYear(String(Number(selectedYear) + direction))
+    }
+  }
+
+  const periodStepLabel: Record<PeriodFrequency, string> = {
+    daily: 'día',
+    weekly: 'semana',
+    monthly: 'mes',
+    yearly: 'año',
+    custom: 'periodo',
+  }
 
   // Helper to check if a YYYY-MM-DD falls within the active period filter
   const matchesActivePeriod = useMemo(() => {
@@ -958,6 +980,19 @@ export function BalanceView({
               </div>
             </div>
 
+            <div className="flex items-center gap-1.5">
+              {frequency !== 'custom' && (
+              <button
+                type="button"
+                onClick={() => shiftPeriod(-1)}
+                aria-label={`Anterior ${periodStepLabel[frequency]}`}
+                className="btn btn-ghost border border-border !min-h-11 !w-11 !p-0 rounded-xl shrink-0"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              )}
             {/* Date Picker matching active frequency */}
             {frequency === 'daily' && (
               <input
@@ -996,7 +1031,10 @@ export function BalanceView({
                 aria-label="Seleccionar año"
                 className="input !min-h-11 !w-auto px-3.5 py-2 text-xs font-medium rounded-xl cursor-pointer"
               >
-                {[2024, 2025, 2026, 2027, 2028].map((yr) => (
+                {Array.from(
+                  { length: Math.max(2028, Number(selectedYear)) - Math.min(2024, Number(selectedYear)) + 1 },
+                  (_, i) => Math.min(2024, Number(selectedYear)) + i
+                ).map((yr) => (
                   <option key={yr} value={String(yr)}>
                     {yr}
                   </option>
@@ -1023,6 +1061,19 @@ export function BalanceView({
                 />
               </div>
             )}
+              {frequency !== 'custom' && (
+              <button
+                type="button"
+                onClick={() => shiftPeriod(1)}
+                aria-label={`Siguiente ${periodStepLabel[frequency]}`}
+                className="btn btn-ghost border border-border !min-h-11 !w-11 !p-0 rounded-xl shrink-0"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+              )}
+            </div>
           </>
         ) : (
           <div className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface border border-border text-xs font-semibold text-muted-foreground">
