@@ -86,7 +86,12 @@ export async function syncMemberPlans(
   // 2. Check if there is NO currently active plan, a scheduled plan exists, and a prior plan that was active
   //    when the scheduled plan was bought has now ended (exhausted visits on a prior day or expired after purchase).
   const hasCurrentlyActive = sorted.some((p) => isPlanActive(p, appDate));
-  const scheduledPlans = sorted.filter((p) => isPlanScheduled(p, appDate));
+  // A scheduled plan is only ever written once (insert); anything that changes it afterwards is a
+  // staff edit. Respect a start date chosen by hand instead of snapping it back to today, which
+  // would silently undo corrections such as "this plan really starts next year".
+  const wasEditedByStaff = (p: any) =>
+    !!p.created_at && !!p.updated_at && Date.parse(p.updated_at) - Date.parse(p.created_at) > 5000;
+  const scheduledPlans = sorted.filter((p) => isPlanScheduled(p, appDate) && !wasEditedByStaff(p));
 
   if (!hasCurrentlyActive && scheduledPlans.length > 0) {
     const nextScheduled = scheduledPlans[0];
