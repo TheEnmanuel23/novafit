@@ -885,6 +885,15 @@ export function ExpensesView({
                     onChange={(e) => setEditAssignedStaffId(e.target.value)}
                     className="input !min-h-10 py-1.5 text-xs"
                   >
+                    {editAssignedStaffId &&
+                      !staffList.some((st) => st.id === editAssignedStaffId) && (
+                        <option value={editAssignedStaffId}>
+                          {editingExpense?.assigned_staff?.id === editAssignedStaffId
+                            ? editingExpense.assigned_staff.name
+                            : 'Empleado'}{' '}
+                          (inactivo)
+                        </option>
+                      )}
                     {staffList.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.name}
