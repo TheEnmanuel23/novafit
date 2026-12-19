@@ -45,6 +45,7 @@ export async function getStaffOptionsForSales(
     .from('staff')
     .select('id, name, username')
     .eq('deleted', false)
+    .eq('is_active', true)
     .order('name', { ascending: true })
 
   if (error) {
