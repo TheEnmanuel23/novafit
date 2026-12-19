@@ -300,6 +300,8 @@ export interface UpdateSaleInput {
   paymentMethodId: string
   customPaymentMethod?: string
   assignedStaffId?: string | null
+  // Client (members.member_id). `undefined` keeps the current client, `null` clears it.
+  memberId?: string | null
   discount: number
   receiptName?: string
   receiptDetails?: string
@@ -411,6 +413,7 @@ export async function updateSaleAction(input: UpdateSaleInput) {
         payment_method_id: input.paymentMethodId,
         custom_payment_method: input.customPaymentMethod?.trim() || null,
         assigned_staff_id: input.assignedStaffId || existingSale.assigned_staff_id || currentStaff.id,
+        ...(input.memberId !== undefined ? { member_id: input.memberId || null } : {}),
         subtotal,
         discount,
         total,

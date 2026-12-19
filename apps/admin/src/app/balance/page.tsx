@@ -10,6 +10,7 @@ import {
   getCashRegisterSessions,
   getOpenCashRegisterSession,
   getStaffOptionsForSales,
+  getClientsForSales,
 } from '@novafit/supabase'
 import {
   APP_TIMEZONE,
@@ -44,14 +45,22 @@ export default async function BalancePage() {
 
   const todayYMD = getTodayYYYYMMDD()
 
-  const [allSales, allExpenses, paymentMethods, allCashSessions, openSession, staffList] =
-    await Promise.all([
+  const [
+    allSales,
+    allExpenses,
+    paymentMethods,
+    allCashSessions,
+    openSession,
+    staffList,
+    clients,
+  ] = await Promise.all([
       getSales(supabase, { limit: canViewFullBalance ? 1000 : 250 }),
       getExpenses(supabase, { limit: canViewFullBalance ? 1000 : 250 }),
       getPaymentMethods(supabase),
       getCashRegisterSessions(supabase, canViewFullBalance ? 200 : 25),
       getOpenCashRegisterSession(supabase),
       canViewFullBalance ? getStaffOptionsForSales(supabase) : Promise.resolve([]),
+      canEditSales ? getClientsForSales(supabase) : Promise.resolve([]),
     ])
 
   const isOtherStaffOpenShift = Boolean(
@@ -124,6 +133,7 @@ export default async function BalancePage() {
           openCashSession={visibleOpenSession}
           otherStaffOpenShift={otherStaffOpenShift}
           staffList={staffList}
+          clients={clients}
           defaultTodayYMD={todayYMD}
           canViewFullBalance={canViewFullBalance}
           canEditSales={canEditSales}
