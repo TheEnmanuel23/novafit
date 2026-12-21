@@ -37,6 +37,14 @@ type EditableSaleItem = {
   unitCost: number
 }
 
+type ClientOption = {
+  id: string
+  member_id: string
+  name: string
+  username: string
+  phone: string | null
+}
+
 type StaffOption = {
   id: string
   name: string
@@ -77,6 +85,7 @@ export function BalanceView({
   openCashSession,
   otherStaffOpenShift,
   staffList,
+  clients,
   defaultTodayYMD,
   canViewFullBalance,
   canEditSales,
@@ -94,6 +103,7 @@ export function BalanceView({
   openCashSession: CashRegisterSessionWithDetails | null
   otherStaffOpenShift?: { openedByName: string; openedAt: string } | null
   staffList: StaffOption[]
+  clients: ClientOption[]
   defaultTodayYMD: string
   canViewFullBalance: boolean
   canEditSales: boolean
@@ -160,6 +170,9 @@ export function BalanceView({
   const [editCustomPaymentMethod, setEditCustomPaymentMethod] = useState('')
   const [editInstallmentsCount, setEditInstallmentsCount] = useState('1')
   const [editAssignedStaffId, setEditAssignedStaffId] = useState('')
+  const [editMemberId, setEditMemberId] = useState('')
+  const [editClientSearch, setEditClientSearch] = useState('')
+  const [isEditClientListOpen, setIsEditClientListOpen] = useState(false)
   const [editReceiptName, setEditReceiptName] = useState('')
   const [editReceiptDetails, setEditReceiptDetails] = useState('')
   const [editDiscount, setEditDiscount] = useState('0')
@@ -185,6 +198,10 @@ export function BalanceView({
   const [editCashOpeningStr, setEditCashOpeningStr] = useState('0')
   const [editCashNotes, setEditCashNotes] = useState('')
   const [editCashOpenedById, setEditCashOpenedById] = useState('')
+  const [editCashOpenedByFallback, setEditCashOpenedByFallback] = useState<{
+    id: string
+    name: string
+  } | null>(null)
   const [editCashError, setEditCashError] = useState<string | null>(null)
 
   // Move the active period one step back (-1) or forward (+1), based on the selected frequency.
@@ -451,6 +468,9 @@ export function BalanceView({
     setEditCustomPaymentMethod(sale.custom_payment_method || '')
     setEditInstallmentsCount(String(sale.installments_count || 1))
     setEditAssignedStaffId(sale.assigned_staff_id || '')
+    setEditMemberId(sale.member_id || '')
+    setEditClientSearch('')
+    setIsEditClientListOpen(false)
     setEditReceiptName(sale.receipt_name || '')
     setEditReceiptDetails(sale.receipt_details || '')
     setEditDiscount(String(sale.discount ?? 0))
@@ -486,6 +506,29 @@ export function BalanceView({
   const editComputedTotal = Number(
     Math.max(0, editComputedSubtotal - editComputedDiscount).toFixed(2)
   )
+  const editSelectedClient = useMemo(() => {
+    if (!editMemberId) return null
+    const found = clients.find((c) => c.member_id === editMemberId)
+    if (found) return found
+    // Client no longer in the active list (e.g. soft-deleted): keep showing the sale's client
+    const saleMember = selectedSaleDetail?.member
+    if (saleMember && saleMember.member_id === editMemberId) {
+      return { ...saleMember, phone: null }
+    }
+    return null
+  }, [clients, editMemberId, selectedSaleDetail])
+
+  const editFilteredClients = useMemo(() => {
+    const q = editClientSearch.trim().toLowerCase()
+    if (!q) return clients
+    return clients.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.username.toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q)
+    )
+  }, [clients, editClientSearch])
+
   const editSelectedPaymentMethod = paymentMethods.find(
     (pm) => pm.id === editPaymentMethodId
   )
@@ -535,6 +578,7 @@ export function BalanceView({
             ? editCustomPaymentMethod.trim()
             : undefined,
         assignedStaffId: editAssignedStaffId || null,
+        memberId: editMemberId || null,
         discount: Math.max(0, parseFloat(editDiscount) || 0),
         receiptName: editReceiptName.trim() || undefined,
         receiptDetails: editReceiptDetails.trim() || undefined,
@@ -647,6 +691,7 @@ export function BalanceView({
     setEditCashOpeningStr(String(session.opening_amount ?? 0))
     setEditCashNotes(session.notes || '')
     setEditCashOpenedById(session.opened_by || '')
+    setEditCashOpenedByFallback(session.opened_by_staff)
     setSelectedCashSessionDetail(null)
     setIsEditCashModalOpen(true)
   }
@@ -1846,6 +1891,15 @@ export function BalanceView({
                     onChange={(e) => setEditCashOpenedById(e.target.value)}
                     className="input text-sm cursor-pointer"
                   >
+                    {editCashOpenedById &&
+                      !staffList.some((st) => st.id === editCashOpenedById) && (
+                        <option value={editCashOpenedById}>
+                          {editCashOpenedByFallback?.id === editCashOpenedById
+                            ? editCashOpenedByFallback.name
+                            : 'Empleado'}{' '}
+                          (inactivo)
+                        </option>
+                      )}
                     {staffList.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.name}
@@ -2423,6 +2477,15 @@ export function BalanceView({
                       onChange={(e) => setEditAssignedStaffId(e.target.value)}
                       className="input !min-h-10 py-1.5 text-xs"
                     >
+                      {editAssignedStaffId &&
+                        !staffList.some((st) => st.id === editAssignedStaffId) && (
+                          <option value={editAssignedStaffId}>
+                            {selectedSaleDetail.assigned_staff?.id === editAssignedStaffId
+                              ? selectedSaleDetail.assigned_staff.name
+                              : 'Empleado'}{' '}
+                            (inactivo)
+                          </option>
+                        )}
                       {staffList.map((st) => (
                         <option key={st.id} value={st.id}>
                           {st.name}
@@ -2431,6 +2494,104 @@ export function BalanceView({
                     </select>
                   </div>
                 )}
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-muted-foreground font-semibold">Cliente</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditClientListOpen((prev) => !prev)
+                      setEditClientSearch('')
+                    }}
+                    aria-expanded={isEditClientListOpen}
+                    className="input !min-h-10 py-1.5 text-xs text-left flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <span
+                      className={`truncate ${
+                        editSelectedClient ? 'text-foreground font-medium' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {editSelectedClient
+                        ? `${editSelectedClient.name} — ${editSelectedClient.username}`
+                        : 'Cliente general (Sin seleccionar)'}
+                    </span>
+                    <span
+                      className={`text-muted-foreground transition-transform ${
+                        isEditClientListOpen ? 'rotate-180' : ''
+                      }`}
+                    >
+                      ▼
+                    </span>
+                  </button>
+                  {isEditClientListOpen && (
+                    <div className="mt-1 bg-[#151722] border border-border-strong rounded-xl overflow-hidden flex flex-col">
+                      <div className="p-2 border-b border-border bg-black/30">
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editClientSearch}
+                          onChange={(e) => setEditClientSearch(e.target.value)}
+                          placeholder="Buscar cliente por nombre, código o teléfono..."
+                          className="w-full bg-surface border border-border focus:border-accent rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted focus:outline-none"
+                        />
+                      </div>
+                      <div role="listbox" className="max-h-44 overflow-y-auto divide-y divide-white/5">
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={!editMemberId}
+                          onClick={() => {
+                            setEditMemberId('')
+                            setIsEditClientListOpen(false)
+                          }}
+                          className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between cursor-pointer ${
+                            !editMemberId
+                              ? 'bg-accent/20 text-accent font-bold'
+                              : 'text-muted-foreground hover:bg-white/5 hover:text-foreground'
+                          }`}
+                        >
+                          <span>Cliente general (Sin seleccionar)</span>
+                          {!editMemberId && <span>✓</span>}
+                        </button>
+                        {editFilteredClients.length === 0 ? (
+                          <div className="px-3 py-3 text-center text-xs text-muted-foreground">
+                            No se encontraron clientes con &ldquo;{editClientSearch}&rdquo;
+                          </div>
+                        ) : (
+                          editFilteredClients.map((client) => {
+                            const isSelected = editMemberId === client.member_id
+                            return (
+                              <button
+                                key={client.member_id}
+                                type="button"
+                                role="option"
+                                aria-selected={isSelected}
+                                onClick={() => {
+                                  setEditMemberId(client.member_id)
+                                  setIsEditClientListOpen(false)
+                                }}
+                                className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-accent/20 text-accent font-bold'
+                                    : 'text-foreground hover:bg-white/5'
+                                }`}
+                              >
+                                <div className="flex flex-col min-w-0">
+                                  <span className="truncate font-medium">{client.name}</span>
+                                  <span className="text-[11px] text-muted-foreground">
+                                    {client.username}
+                                    {client.phone ? ` • ${client.phone}` : ''}
+                                  </span>
+                                </div>
+                                {isSelected && <span className="ml-2">✓</span>}
+                              </button>
+                            )
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <div className="border-t border-border pt-3 flex flex-col gap-2">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
