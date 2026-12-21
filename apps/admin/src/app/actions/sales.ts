@@ -605,7 +605,11 @@ export async function markSaleAsPaidAction(saleId: string) {
   }
 }
 
-export async function openCashRegisterAction(openingAmount: number, notes?: string) {
+export async function openCashRegisterAction(
+  openingAmount: number,
+  notes?: string,
+  openingDateYMD?: string // YYYY-MM-DD in Managua timezone; defaults to today
+) {
   const supabase = await createServerClient()
 
   try {
@@ -629,7 +633,49 @@ export async function openCashRegisterAction(openingAmount: number, notes?: stri
       return { error: 'Ya existe una caja abierta actualmente. Ciérrala antes de abrir una nueva.' }
     }
 
-    const nowISO = (await getAppDate()).toISOString()
+    // Opening timestamp: exact `now` for today; for an earlier day, the start of that
+    // day in Managua so the shift window covers every sale/expense of that day.
+    const now = await getAppDate()
+    const todayYMD = toTimezoneYYYYMMDD(now, APP_TIMEZONE)
+    const requestedYMD = openingDateYMD?.trim() || todayYMD
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedYMD)) {
+      return { error: 'La fecha de apertura no es válida.' }
+    }
+    if (requestedYMD > todayYMD) {
+      return { error: 'La fecha de apertura no puede ser una fecha futura.' }
+    }
+
+    let openedAtISO = now.toISOString()
+    if (requestedYMD !== todayYMD) {
+      const startOfDay = fromZonedTime(`${requestedYMD}T00:00:00`, APP_TIMEZONE)
+      if (isNaN(startOfDay.getTime()) || toTimezoneYYYYMMDD(startOfDay, APP_TIMEZONE) !== requestedYMD) {
+        return { error: 'La fecha de apertura no es válida.' }
+      }
+      openedAtISO = startOfDay.toISOString()
+
+      // Never overlap a previous shift: start no earlier than the last closing.
+      const { data: lastClosed } = await supabase
+        .from('cash_register_sessions')
+        .select('closed_at')
+        .eq('status', 'closed')
+        .not('closed_at', 'is', null)
+        .order('closed_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      if (lastClosed?.closed_at) {
+        const lastClosedYMD = toTimezoneYYYYMMDD(lastClosed.closed_at, APP_TIMEZONE)
+        if (requestedYMD < lastClosedYMD) {
+          return {
+            error: `La fecha de apertura no puede ser anterior al último cierre de caja (${lastClosedYMD}).`,
+          }
+        }
+        if (new Date(lastClosed.closed_at).getTime() > startOfDay.getTime()) {
+          openedAtISO = new Date(lastClosed.closed_at).toISOString()
+        }
+      }
+    }
 
     const { data, error } = await supabase
       .from('cash_register_sessions')
@@ -638,7 +684,7 @@ export async function openCashRegisterAction(openingAmount: number, notes?: stri
         opening_amount: Number(safeOpening.toFixed(2)),
         expected_cash_amount: Number(safeOpening.toFixed(2)),
         notes: notes?.trim() || null,
-        opened_at: nowISO,
+        opened_at: openedAtISO,
         opened_by: currentStaff.id,
         created_by: currentStaff.id,
         updated_by: currentStaff.id,
