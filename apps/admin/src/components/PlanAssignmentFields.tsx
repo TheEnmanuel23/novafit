@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { parseISO, addDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import type { Plan } from '@novafit/types'
+import type { PaymentMethod, Plan } from '@novafit/types'
 import { getTodayYYYYMMDD, toPeriodYYYYMMDD } from '@novafit/supabase/src/utils/date'
+import { PaymentMethodSelector } from './PaymentMethodSelector'
 
 type PlanAssignmentFieldsProps = {
   plans: Plan[]
@@ -15,6 +16,10 @@ type PlanAssignmentFieldsProps = {
   selectedPlanId: string
   onSelectPlan: (planId: string) => void
   emptyMessage?: string
+  /** Payment methods for the optional "Registrar venta" checkbox. */
+  paymentMethods?: PaymentMethod[]
+  /** Shows the "Registrar venta" checkbox (staff with create_sales or global admin). */
+  canRegisterSale?: boolean
 }
 
 export function PlanAssignmentFields({
@@ -25,7 +30,9 @@ export function PlanAssignmentFields({
   showCustomizeHeader = false,
   selectedPlanId,
   onSelectPlan,
-  emptyMessage = 'No hay planes activos disponibles.'
+  emptyMessage = 'No hay planes activos disponibles.',
+  paymentMethods = [],
+  canRegisterSale = false,
 }: PlanAssignmentFieldsProps) {
   const [isDiaPlan, setIsDiaPlan] = useState<boolean>(false)
   const [diaQuantity, setDiaQuantity] = useState<number>(1)
@@ -35,6 +42,12 @@ export function PlanAssignmentFields({
   const [customDays, setCustomDays] = useState<number>(0)
   const todayStr = getTodayYYYYMMDD()
   const [startsAt, setStartsAt] = useState<string>(() => todayStr)
+  const [registerSale, setRegisterSale] = useState<boolean>(false)
+  const [salePaymentMethodId, setSalePaymentMethodId] = useState<string>(
+    () => (paymentMethods.find((pm) => pm.key === 'cash') ?? paymentMethods[0])?.id ?? ''
+  )
+  const [saleCustomPaymentMethod, setSaleCustomPaymentMethod] = useState<string>('')
+  const showSaleOption = canRegisterSale && paymentMethods.length > 0
 
   const isFutureStart = Boolean(startsAt && startsAt > todayStr)
 
@@ -376,6 +389,51 @@ export function PlanAssignmentFields({
                   Descuenta una visita hoy (ej. si el cliente ya está en el gimnasio).
                 </span>
               </label>
+            </div>
+          )}
+
+          {showSaleOption && (
+            <div className="mt-4 bg-black/20 p-3 rounded-xl border border-white/5 flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="register_sale"
+                  name="register_sale"
+                  checked={registerSale}
+                  onChange={(e) => setRegisterSale(e.target.checked)}
+                  className="w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
+                />
+                <label htmlFor="register_sale" className="text-sm font-medium cursor-pointer flex-1">
+                  Registrar venta
+                  <span className="block text-xs text-muted-foreground font-normal">
+                    Crea la venta en el módulo de ventas por{' '}
+                    <span className="tabular-nums">
+                      C${customPrice.toLocaleString('es-NI')}
+                    </span>
+                    . Requiere caja abierta.
+                  </span>
+                </label>
+              </div>
+
+              {registerSale && (
+                <>
+                  <PaymentMethodSelector
+                    paymentMethods={paymentMethods}
+                    selectedId={salePaymentMethodId}
+                    onSelect={setSalePaymentMethodId}
+                    customValue={saleCustomPaymentMethod}
+                    onCustomChange={setSaleCustomPaymentMethod}
+                    required
+                  />
+                  <input type="hidden" name="sale_payment_method_id" value={salePaymentMethodId} />
+                  <input type="hidden" name="sale_custom_payment_method" value={saleCustomPaymentMethod} />
+                  {customPrice <= 0 && (
+                    <p className="text-xs text-warning">
+                      El precio a cobrar debe ser mayor a 0 para registrar la venta.
+                    </p>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
