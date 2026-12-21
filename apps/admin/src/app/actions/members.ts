@@ -8,7 +8,7 @@ import { after } from 'next/server'
 import { getCurrentStaff, hasRole } from '@novafit/supabase'
 import { generateUniqueUsername, createMember, updateMemberDetails, softDeleteMember, findDuplicateMembers } from '@novafit/supabase/src/queries/members'
 import { notifyPlanPurchased, sendPlanStatus } from '@/lib/whatsapp/plan-notifications'
-import { readPlanSaleRequest, validatePlanSale, registerPlanSale } from '@/lib/plan-sale'
+import { readPlanSaleRequest, validatePlanSale, registerPlanSale, readPlanPromotion } from '@/lib/plan-sale'
 
 /** Message of a caught value, falling back to a generic Spanish message. */
 function errorMessage(error: unknown, fallback: string): string {
@@ -65,6 +65,11 @@ export async function registerMember(prevState: unknown, formData: FormData) {
       return { error: 'Fecha de inicio inválida.' }
     }
 
+    const promotion = await readPlanPromotion(supabase, formData, customPrice)
+    if (promotion && 'error' in promotion) return { error: promotion.error }
+    // transactions.amount_paid is a whole-córdoba INTEGER column
+    const amountPaid = Math.round(customPrice - (promotion?.discount ?? 0))
+
     const saleRequest = readPlanSaleRequest(formData)
     if (saleRequest) {
       const saleError = await validatePlanSale(supabase, staff, saleRequest, customPrice)
@@ -112,8 +117,9 @@ export async function registerMember(prevState: unknown, formData: FormData) {
         visits_added: customVisits,
         balance_before: 0,
         balance_after: customVisits - customVisitsUsed,
-        amount_paid: customPrice,
-        registered_by: staff.id
+        amount_paid: amountPaid,
+        registered_by: staff.id,
+        ...(promotion ? { promotion_id: promotion.promotionId, discount_amount: promotion.discount } : {}),
       })
 
     if (txError) throw new Error(`Error registrando pago: ${txError.message}`)
@@ -138,6 +144,7 @@ export async function registerMember(prevState: unknown, formData: FormData) {
         planId,
         visits: customVisits,
         amount: customPrice,
+        promotionId: promotion?.promotionId,
       })
       if (saleError) {
         console.error(`[MembersAction:registerMember] Plan saved but sale failed for ${member.member_id}: ${saleError}`)
@@ -246,6 +253,10 @@ export async function assignPlanAction(prevState: unknown, formData: FormData) {
       startsAt = parseDateOnly(startsAtStr)
     }
 
+    const basePrice = isNaN(customPrice) ? 0 : customPrice
+    const promotion = await readPlanPromotion(supabase, formData, basePrice)
+    if (promotion && 'error' in promotion) return { error: promotion.error }
+
     const saleRequest = readPlanSaleRequest(formData)
     if (saleRequest) {
       const saleError = await validatePlanSale(supabase, staff, saleRequest, customPrice)
@@ -257,7 +268,9 @@ export async function assignPlanAction(prevState: unknown, formData: FormData) {
     const { newPlan } = await processRecharge(supabase, {
       memberId,
       planId,
-      amountPaid: isNaN(customPrice) ? 0 : customPrice,
+      amountPaid: Math.round(basePrice - (promotion?.discount ?? 0)),
+      promotionId: promotion?.promotionId ?? null,
+      discountAmount: promotion?.discount ?? 0,
       registeredBy: staff.id,
       startsAt,
       customVisits: isNaN(customVisits) ? undefined : customVisits,
@@ -289,6 +302,7 @@ export async function assignPlanAction(prevState: unknown, formData: FormData) {
         planId,
         visits: isNaN(customVisits) ? 0 : customVisits,
         amount: customPrice,
+        promotionId: promotion?.promotionId,
       })
       if (saleError) {
         console.error(`[MembersAction:assignPlanAction] Plan saved but sale failed for ${memberId}: ${saleError}`)

@@ -1,7 +1,8 @@
 'use server'
 
 import { createServerClient } from '@novafit/supabase/src/server'
-import { getCurrentStaff, hasRole, isGlobalAdmin } from '@novafit/supabase'
+import { getCurrentStaff, hasRole, isGlobalAdmin, getActivePromotionById } from '@novafit/supabase'
+import { computePromotionDiscount } from '@novafit/supabase/src/utils/promotion'
 import {
   APP_TIMEZONE,
   getAppDate,
@@ -49,6 +50,8 @@ export interface CreateSaleInput {
   assignedStaffId: string
   memberId?: string | null
   discount: number
+  /** Active promotion applied; when set, the discount is computed from it on the server. */
+  promotionId?: string | null
   receiptName?: string
   receiptDetails?: string
   items: {
@@ -186,8 +189,19 @@ export async function createSaleAction(input: CreateSaleInput) {
     const subtotal = Number(
       lineItems.reduce((acc, item) => acc + item.subtotal, 0).toFixed(2)
     )
-    const rawDiscount = Math.max(0, Number(input.discount) || 0)
-    const discount = Math.min(subtotal, Number(rawDiscount.toFixed(2)))
+    let promotionId: string | null = null
+    let discount: number
+    if (input.promotionId) {
+      const promotion = await getActivePromotionById(supabase, input.promotionId)
+      if (!promotion) {
+        return { error: 'La promoción seleccionada ya no está activa. Elige otra o quítala.' }
+      }
+      promotionId = promotion.id
+      discount = computePromotionDiscount(promotion, subtotal)
+    } else {
+      const rawDiscount = Math.max(0, Number(input.discount) || 0)
+      discount = Math.min(subtotal, Number(rawDiscount.toFixed(2)))
+    }
     const total = Number(Math.max(0, subtotal - discount).toFixed(2))
 
     const assignedStaffId = input.assignedStaffId || currentStaff.id
@@ -207,6 +221,7 @@ export async function createSaleAction(input: CreateSaleInput) {
         subtotal,
         discount,
         total,
+        promotion_id: promotionId,
         receipt_name: input.receiptName?.trim() || null,
         receipt_details: input.receiptDetails?.trim() || null,
         created_by: currentStaff.id,

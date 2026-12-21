@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentStaff, hasRole } from '@novafit/supabase'
+import { getCurrentStaff, hasRole, getActivePromotions } from '@novafit/supabase'
 import { getMemberById } from '@novafit/supabase/src/queries/members'
 import { getActivePlans } from '@novafit/supabase/src/queries/plans'
 import { getMemberPlanHistory } from '@novafit/supabase/src/queries/member-plans'
@@ -51,9 +51,10 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
   }
 
   const plans = await getActivePlans(supabase)
-  const [paymentMethods, canRegisterSale] = await Promise.all([
+  const [paymentMethods, canRegisterSale, promotions] = await Promise.all([
     getPaymentMethods(supabase),
     canRegisterSales(currentUser),
+    getActivePromotions(supabase),
   ])
   const planHistory = await getMemberPlanHistory(supabase, member.member_id)
   const attendances = await getMemberAttendances(supabase, member.member_id)
@@ -105,6 +106,7 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
                   plans={plans}
                   paymentMethods={paymentMethods}
                   canRegisterSale={canRegisterSale}
+                  promotions={promotions}
                   currentRollover={member.active_plan.visits_remaining}
                   currentPlanExpiration={latestPlanExpiration}
                 />
@@ -122,6 +124,7 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
               plans={plans}
               paymentMethods={paymentMethods}
               canRegisterSale={canRegisterSale}
+              promotions={promotions}
               currentRollover={0}
               currentPlanExpiration={latestPlanExpiration}
             />

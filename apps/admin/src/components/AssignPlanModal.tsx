@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useActionState } from 'react'
-import type { PaymentMethod, Plan } from '@novafit/types'
+import type { PaymentMethod, Plan, Promotion } from '@novafit/types'
 import { assignPlanAction } from '@/app/actions/members'
 import { PlanAssignmentFields } from './PlanAssignmentFields'
 
@@ -12,11 +12,13 @@ export function AssignPlanModal({
   currentPlanExpiration,
   paymentMethods = [],
   canRegisterSale = false,
+  promotions = [],
 }: {
   memberId: string
   plans: Plan[]
   paymentMethods?: PaymentMethod[]
   canRegisterSale?: boolean
+  promotions?: Promotion[]
   currentRollover?: number
   currentPlanExpiration?: string
 }) {
@@ -72,6 +74,7 @@ export function AssignPlanModal({
                 onSelectPlan={setSelectedPlanId}
                 paymentMethods={paymentMethods}
                 canRegisterSale={canRegisterSale}
+                promotions={promotions}
               />
 
               <div className="mt-4 flex gap-3">

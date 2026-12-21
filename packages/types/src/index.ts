@@ -107,7 +107,8 @@ export type RoleName =
   | 'view_balance'
   | 'manage_cash_register'
   | 'edit_cash_register'
-  | 'reopen_cash_register';
+  | 'reopen_cash_register'
+  | 'manage_promotions';
 
 export interface Role {
   id: string;
@@ -310,6 +311,7 @@ export interface Sale {
   total: number;
   receipt_name: string | null;
   receipt_details: string | null;
+  promotion_id?: string | null;
   deleted: boolean;
   created_at: string;
   updated_at: string;
@@ -323,6 +325,7 @@ export interface SaleWithDetails extends Sale {
   assigned_staff: { id: string; name: string; username: string } | null;
   creator: { id: string; name: string; username: string } | null;
   member: { id: string; member_id: string; name: string; username: string } | null;
+  promotion?: { id: string; title: string } | null;
 }
 
 // ─── Cash Register Sessions (Cierres de caja) ────────────────────────────────
@@ -401,3 +404,26 @@ export interface ExpenseWithDetails extends Expense {
 // ─── Database Gen Types ───────────────────────────────────────────────────────
 
 export type { Database } from './database.types';
+
+// ─── Promotions ──────────────────────────────────────────────────────────────
+
+export type PromotionDiscountType = 'percent' | 'amount';
+
+export interface Promotion {
+  id: string;
+  title: string;
+  description: string | null;
+  discount_type: PromotionDiscountType;
+  discount_value: number;
+  active: boolean;
+  deleted: boolean;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export interface PromotionWithAudit extends Promotion {
+  creator?: { id: string; name: string } | null;
+  updater?: { id: string; name: string } | null;
+}

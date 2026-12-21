@@ -3,7 +3,7 @@
 import { useActionState, useState } from 'react'
 import Link from 'next/link'
 import { useDebouncedCallback } from 'use-debounce'
-import type { PaymentMethod, Plan } from '@novafit/types'
+import type { PaymentMethod, Plan, Promotion } from '@novafit/types'
 import { registerMember, checkDuplicateMembersAction } from '@/app/actions/members'
 import { PlanAssignmentFields } from './PlanAssignmentFields'
 
@@ -11,6 +11,7 @@ type NewMemberFormProps = {
   plans: Plan[]
   paymentMethods: PaymentMethod[]
   canRegisterSale: boolean
+  promotions?: Promotion[]
 }
 
 type DuplicateMatch = {
@@ -30,7 +31,7 @@ const STATUS_LABELS: Record<string, string> = {
   no_plan: 'Sin Plan',
 }
 
-export function NewMemberForm({ plans, paymentMethods, canRegisterSale }: NewMemberFormProps) {
+export function NewMemberForm({ plans, paymentMethods, canRegisterSale, promotions = [] }: NewMemberFormProps) {
   const [state, formAction, pending] = useActionState(registerMember, null)
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
   const [nameMatches, setNameMatches] = useState<DuplicateMatch[]>([])
@@ -138,6 +139,7 @@ export function NewMemberForm({ plans, paymentMethods, canRegisterSale }: NewMem
           onSelectPlan={setSelectedPlanId}
           paymentMethods={paymentMethods}
           canRegisterSale={canRegisterSale}
+          promotions={promotions}
           emptyMessage="No hay planes activos disponibles. Por favor, crea uno primero en Configuración > Planes."
         />
       </section>

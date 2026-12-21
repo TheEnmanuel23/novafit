@@ -328,6 +328,9 @@ export async function processRecharge(
     customVisits?: number
     customVisitsUsed?: number
     customDays?: number
+    /** Promotion applied to the purchase; amountPaid is already net of discountAmount. */
+    promotionId?: string | null
+    discountAmount?: number
   }
 ): Promise<{ newPlan: MemberPlan; balanceBefore: number; balanceAfter: number }> {
   // Fetch new plan details
@@ -388,6 +391,7 @@ export async function processRecharge(
       balance_after: balanceAfter,
       amount_paid: input.amountPaid,
       registered_by: input.registeredBy,
+      ...(input.promotionId ? { promotion_id: input.promotionId, discount_amount: input.discountAmount ?? 0 } : {}),
     })
 
     return { newPlan: newMemberPlan as MemberPlan, balanceBefore: 0, balanceAfter }
@@ -486,6 +490,7 @@ export async function processRecharge(
     balance_after: balanceAfter,
     amount_paid: input.amountPaid,
     registered_by: input.registeredBy,
+    ...(input.promotionId ? { promotion_id: input.promotionId, discount_amount: input.discountAmount ?? 0 } : {}),
   })
 
   return { newPlan: newMemberPlan as MemberPlan, balanceBefore, balanceAfter }

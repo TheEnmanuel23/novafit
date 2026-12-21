@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { hasRole, isGlobalAdmin } from '@novafit/supabase'
+import { hasRole, isGlobalAdmin, getActivePromotionById } from '@novafit/supabase'
+import { computePromotionDiscount } from '@novafit/supabase/src/utils/promotion'
 import type { StaffWithProfile } from '@novafit/types'
 import { APP_TIMEZONE, getAppDate, toTimezoneYYYYMMDD } from '@novafit/supabase/src/utils/date'
 import { createSaleAction } from '@/app/actions/sales'
@@ -17,6 +18,27 @@ export function readPlanSaleRequest(formData: FormData): PlanSaleRequest | null 
     paymentMethodId: ((formData.get('sale_payment_method_id') as string) || '').trim(),
     customPaymentMethod: ((formData.get('sale_custom_payment_method') as string) || '').trim(),
   }
+}
+
+/** Promotion chosen in the plan assignment form, with the C$ discount it gives on the plan price. */
+export type PlanPromotion = { promotionId: string; discount: number }
+
+/**
+ * Reads the optional promotion from the plan assignment form and checks it is still active.
+ * Returns null when none was chosen, or a Spanish error when it can no longer be used.
+ */
+export async function readPlanPromotion(
+  supabase: SupabaseClient,
+  formData: FormData,
+  price: number
+): Promise<PlanPromotion | { error: string } | null> {
+  const promotionId = ((formData.get('promotion_id') as string) || '').trim()
+  if (!promotionId) return null
+  const promotion = await getActivePromotionById(supabase, promotionId)
+  if (!promotion) {
+    return { error: 'La promoción seleccionada ya no está activa. Elige otra o quítala.' }
+  }
+  return { promotionId: promotion.id, discount: computePromotionDiscount(promotion, price) }
 }
 
 /** Whether the staff member may register sales (same roles as createSaleAction). */
@@ -74,7 +96,9 @@ export async function registerPlanSale(
     memberName: string
     planId: string
     visits: number
+    /** Plan price before the promotion discount. */
     amount: number
+    promotionId?: string | null
   }
 ): Promise<{ error?: string }> {
   const { data: plan } = await supabase
@@ -99,6 +123,7 @@ export async function registerPlanSale(
     assignedStaffId: staff.id,
     memberId: params.memberId,
     discount: 0,
+    promotionId: params.promotionId || null,
     receiptName: params.memberName,
     items: [],
     freeSaleAmount: params.amount,
