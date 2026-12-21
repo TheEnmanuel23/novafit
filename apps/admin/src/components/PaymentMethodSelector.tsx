@@ -137,28 +137,37 @@ export function PaymentMethodSelector({
         {headerRight}
       </div>
 
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-        {paymentMethods.map((pm) => {
-          const isSelected = selectedId === pm.id
-          return (
-            <button
-              key={pm.id}
-              type="button"
-              onClick={() => onSelect(pm.id)}
-              aria-pressed={isSelected}
-              className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-accent/20 border-accent text-white shadow-md shadow-accent/20'
-                  : 'bg-surface border-border text-muted-foreground hover:text-foreground hover:border-white/25'
-              }`}
-            >
-              <div className={isSelected ? 'text-accent' : 'text-muted-foreground'}>
-                <PaymentMethodIcon methodKey={pm.key} />
-              </div>
-              <span className="text-[11px] font-bold leading-tight">{pm.name}</span>
-            </button>
-          )
-        })}
+      {/*
+        Sized by the container (not the viewport) because the selector lives in
+        narrow modals as well as wide pages: compact two-column rows when tight,
+        stacked tiles once there is room, and a single row of five when wide.
+      */}
+      <div className="@container">
+        <div className="grid grid-cols-2 @sm:grid-cols-3 @2xl:grid-cols-5 gap-2">
+          {paymentMethods.map((pm) => {
+            const isSelected = selectedId === pm.id
+            return (
+              <button
+                key={pm.id}
+                type="button"
+                onClick={() => onSelect(pm.id)}
+                aria-pressed={isSelected}
+                className={`min-w-0 min-h-12 px-3 py-2.5 @sm:px-2 @sm:py-3 rounded-xl border flex flex-row @sm:flex-col items-center justify-start @sm:justify-center gap-2 @sm:gap-1.5 text-left @sm:text-center transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-accent/20 border-accent text-white shadow-md shadow-accent/20'
+                    : 'bg-surface border-border text-muted-foreground hover:text-foreground hover:border-white/25'
+                }`}
+              >
+                <div className={`shrink-0 ${isSelected ? 'text-accent' : 'text-muted-foreground'}`}>
+                  <PaymentMethodIcon methodKey={pm.key} />
+                </div>
+                <span className="min-w-0 text-xs @sm:text-[11px] font-bold leading-tight break-words hyphens-auto">
+                  {pm.name}
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {selectedMethod?.key === 'other' && onCustomChange && (

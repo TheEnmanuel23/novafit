@@ -73,7 +73,8 @@ export async function getSales(
       payment_method:payment_methods (*),
       assigned_staff:staff!sales_assigned_staff_id_fkey (id, name, username),
       creator:staff!sales_created_by_fkey (id, name, username),
-      member:members!sales_member_id_fkey (id, member_id, name, username)
+      member:members!sales_member_id_fkey (id, member_id, name, username),
+      promotion:promotions!promotion_id (id, title)
     `
     )
     .eq('deleted', false)
@@ -114,6 +115,7 @@ export async function getSales(
     payment_method: row.payment_method || null,
     assigned_staff: row.assigned_staff || null,
     creator: row.creator || null,
+    promotion: row.promotion || null,
     member: row.member || null,
   })) as SaleWithDetails[]
 }

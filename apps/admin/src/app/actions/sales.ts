@@ -1,7 +1,8 @@
 'use server'
 
 import { createServerClient } from '@novafit/supabase/src/server'
-import { getCurrentStaff, hasRole, isGlobalAdmin } from '@novafit/supabase'
+import { getCurrentStaff, hasRole, isGlobalAdmin, getActivePromotionById } from '@novafit/supabase'
+import { computePromotionDiscount } from '@novafit/supabase/src/utils/promotion'
 import {
   APP_TIMEZONE,
   getAppDate,
@@ -49,6 +50,8 @@ export interface CreateSaleInput {
   assignedStaffId: string
   memberId?: string | null
   discount: number
+  /** Active promotion applied; when set, the discount is computed from it on the server. */
+  promotionId?: string | null
   receiptName?: string
   receiptDetails?: string
   items: {
@@ -186,8 +189,19 @@ export async function createSaleAction(input: CreateSaleInput) {
     const subtotal = Number(
       lineItems.reduce((acc, item) => acc + item.subtotal, 0).toFixed(2)
     )
-    const rawDiscount = Math.max(0, Number(input.discount) || 0)
-    const discount = Math.min(subtotal, Number(rawDiscount.toFixed(2)))
+    let promotionId: string | null = null
+    let discount: number
+    if (input.promotionId) {
+      const promotion = await getActivePromotionById(supabase, input.promotionId)
+      if (!promotion) {
+        return { error: 'La promoción seleccionada ya no está activa. Elige otra o quítala.' }
+      }
+      promotionId = promotion.id
+      discount = computePromotionDiscount(promotion, subtotal)
+    } else {
+      const rawDiscount = Math.max(0, Number(input.discount) || 0)
+      discount = Math.min(subtotal, Number(rawDiscount.toFixed(2)))
+    }
     const total = Number(Math.max(0, subtotal - discount).toFixed(2))
 
     const assignedStaffId = input.assignedStaffId || currentStaff.id
@@ -207,6 +221,7 @@ export async function createSaleAction(input: CreateSaleInput) {
         subtotal,
         discount,
         total,
+        promotion_id: promotionId,
         receipt_name: input.receiptName?.trim() || null,
         receipt_details: input.receiptDetails?.trim() || null,
         created_by: currentStaff.id,
@@ -608,7 +623,11 @@ export async function markSaleAsPaidAction(saleId: string) {
   }
 }
 
-export async function openCashRegisterAction(openingAmount: number, notes?: string) {
+export async function openCashRegisterAction(
+  openingAmount: number,
+  notes?: string,
+  openingDateYMD?: string // YYYY-MM-DD in Managua timezone; defaults to today
+) {
   const supabase = await createServerClient()
 
   try {
@@ -632,7 +651,49 @@ export async function openCashRegisterAction(openingAmount: number, notes?: stri
       return { error: 'Ya existe una caja abierta actualmente. Ciérrala antes de abrir una nueva.' }
     }
 
-    const nowISO = (await getAppDate()).toISOString()
+    // Opening timestamp: exact `now` for today; for an earlier day, the start of that
+    // day in Managua so the shift window covers every sale/expense of that day.
+    const now = await getAppDate()
+    const todayYMD = toTimezoneYYYYMMDD(now, APP_TIMEZONE)
+    const requestedYMD = openingDateYMD?.trim() || todayYMD
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedYMD)) {
+      return { error: 'La fecha de apertura no es válida.' }
+    }
+    if (requestedYMD > todayYMD) {
+      return { error: 'La fecha de apertura no puede ser una fecha futura.' }
+    }
+
+    let openedAtISO = now.toISOString()
+    if (requestedYMD !== todayYMD) {
+      const startOfDay = fromZonedTime(`${requestedYMD}T00:00:00`, APP_TIMEZONE)
+      if (isNaN(startOfDay.getTime()) || toTimezoneYYYYMMDD(startOfDay, APP_TIMEZONE) !== requestedYMD) {
+        return { error: 'La fecha de apertura no es válida.' }
+      }
+      openedAtISO = startOfDay.toISOString()
+
+      // Never overlap a previous shift: start no earlier than the last closing.
+      const { data: lastClosed } = await supabase
+        .from('cash_register_sessions')
+        .select('closed_at')
+        .eq('status', 'closed')
+        .not('closed_at', 'is', null)
+        .order('closed_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+
+      if (lastClosed?.closed_at) {
+        const lastClosedYMD = toTimezoneYYYYMMDD(lastClosed.closed_at, APP_TIMEZONE)
+        if (requestedYMD < lastClosedYMD) {
+          return {
+            error: `La fecha de apertura no puede ser anterior al último cierre de caja (${lastClosedYMD}).`,
+          }
+        }
+        if (new Date(lastClosed.closed_at).getTime() > startOfDay.getTime()) {
+          openedAtISO = new Date(lastClosed.closed_at).toISOString()
+        }
+      }
+    }
 
     const { data, error } = await supabase
       .from('cash_register_sessions')
@@ -641,7 +702,7 @@ export async function openCashRegisterAction(openingAmount: number, notes?: stri
         opening_amount: Number(safeOpening.toFixed(2)),
         expected_cash_amount: Number(safeOpening.toFixed(2)),
         notes: notes?.trim() || null,
-        opened_at: nowISO,
+        opened_at: openedAtISO,
         opened_by: currentStaff.id,
         created_by: currentStaff.id,
         updated_by: currentStaff.id,

@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useActionState, useEffect } from 'react'
-import type { Plan } from '@novafit/types'
+import { useState, useActionState } from 'react'
+import type { PaymentMethod, Plan, Promotion } from '@novafit/types'
 import { assignPlanAction } from '@/app/actions/members'
 import { PlanAssignmentFields } from './PlanAssignmentFields'
 
@@ -10,22 +10,31 @@ export function AssignPlanModal({
   plans,
   currentRollover = 0,
   currentPlanExpiration,
+  paymentMethods = [],
+  canRegisterSale = false,
+  promotions = [],
 }: {
   memberId: string
   plans: Plan[]
+  paymentMethods?: PaymentMethod[]
+  canRegisterSale?: boolean
+  promotions?: Promotion[]
   currentRollover?: number
   currentPlanExpiration?: string
 }) {
   const [isOpen, setIsOpen] = useState(false)
-  const [state, formAction, pending] = useActionState(assignPlanAction, null)
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
-
-  useEffect(() => {
-    if (state?.success) {
-      setIsOpen(false)
-      setSelectedPlanId('')
-    }
-  }, [state])
+  const [state, formAction, pending] = useActionState(
+    async (prevState: unknown, formData: FormData) => {
+      const result = await assignPlanAction(prevState, formData)
+      if (result?.success) {
+        setIsOpen(false)
+        setSelectedPlanId('')
+      }
+      return result
+    },
+    null
+  )
 
   return (
     <>
@@ -63,6 +72,9 @@ export function AssignPlanModal({
                 showRollover
                 selectedPlanId={selectedPlanId}
                 onSelectPlan={setSelectedPlanId}
+                paymentMethods={paymentMethods}
+                canRegisterSale={canRegisterSale}
+                promotions={promotions}
               />
 
               <div className="mt-4 flex gap-3">

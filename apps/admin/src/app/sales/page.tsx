@@ -11,6 +11,7 @@ import {
   getStaffOptionsForSales,
   getSales,
   getOpenCashRegisterSession,
+  getActivePromotions,
 } from '@novafit/supabase'
 import { getTodayYYYYMMDD } from '@novafit/supabase/src/utils/date'
 import { BottomNav } from '@/components/BottomNav'
@@ -49,6 +50,7 @@ export default async function SalesPage() {
     staffList,
     recentSales,
     openCashSession,
+    promotions,
   ] = await Promise.all([
     getProducts(supabase),
     getProductCategories(supabase),
@@ -57,6 +59,7 @@ export default async function SalesPage() {
     getStaffOptionsForSales(supabase),
     getSales(supabase, { limit: 100 }),
     getOpenCashRegisterSession(supabase),
+    getActivePromotions(supabase),
   ])
 
   const cashRegisterStatus: 'open' | 'closed' | 'open_other' = !openCashSession
@@ -76,6 +79,7 @@ export default async function SalesPage() {
           initialProducts={products}
           initialCategories={categories}
           paymentMethods={paymentMethods}
+          promotions={promotions}
           clients={clients}
           staffList={staffList}
           currentStaff={{

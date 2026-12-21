@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentStaff, hasRole } from '@novafit/supabase'
+import { getCurrentStaff, hasRole, getActivePromotions } from '@novafit/supabase'
 import { getActivePlans } from '@novafit/supabase/src/queries/plans'
+import { getPaymentMethods } from '@novafit/supabase/src/queries/sales'
 import { NewMemberForm } from '@/components/NewMemberForm'
+import { canRegisterSales } from '@/lib/plan-sale'
 
 export default async function NewMemberPage() {
   const supabase = await createClient()
@@ -14,7 +16,12 @@ export default async function NewMemberPage() {
     redirect('/dashboard')
   }
   
-  const plans = await getActivePlans(supabase)
+  const [plans, paymentMethods, canRegisterSale, promotions] = await Promise.all([
+    getActivePlans(supabase),
+    getPaymentMethods(supabase),
+    canRegisterSales(currentUser),
+    getActivePromotions(supabase),
+  ])
 
   return (
     <div className="app-container">
@@ -29,7 +36,7 @@ export default async function NewMemberPage() {
       </header>
 
       <main className="page-content mt-6 max-w-md mx-auto w-full pb-10">
-        <NewMemberForm plans={plans} />
+        <NewMemberForm plans={plans} paymentMethods={paymentMethods} canRegisterSale={canRegisterSale} promotions={promotions} />
       </main>
     </div>
   )

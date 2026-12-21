@@ -3,8 +3,10 @@
 import { useState } from 'react'
 import { parseISO, addDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import type { Plan } from '@novafit/types'
+import type { PaymentMethod, Plan, Promotion } from '@novafit/types'
 import { getTodayYYYYMMDD, toPeriodYYYYMMDD } from '@novafit/supabase/src/utils/date'
+import { computePromotionDiscount, formatPromotionDiscount } from '@novafit/supabase/src/utils/promotion'
+import { PaymentMethodSelector } from './PaymentMethodSelector'
 
 type PlanAssignmentFieldsProps = {
   plans: Plan[]
@@ -15,6 +17,12 @@ type PlanAssignmentFieldsProps = {
   selectedPlanId: string
   onSelectPlan: (planId: string) => void
   emptyMessage?: string
+  /** Payment methods for the optional "Registrar venta" checkbox. */
+  paymentMethods?: PaymentMethod[]
+  /** Shows the "Registrar venta" checkbox (staff with create_sales or global admin). */
+  canRegisterSale?: boolean
+  /** Active promotions that can discount the plan price. */
+  promotions?: Promotion[]
 }
 
 export function PlanAssignmentFields({
@@ -25,7 +33,10 @@ export function PlanAssignmentFields({
   showCustomizeHeader = false,
   selectedPlanId,
   onSelectPlan,
-  emptyMessage = 'No hay planes activos disponibles.'
+  emptyMessage = 'No hay planes activos disponibles.',
+  paymentMethods = [],
+  canRegisterSale = false,
+  promotions = [],
 }: PlanAssignmentFieldsProps) {
   const [isDiaPlan, setIsDiaPlan] = useState<boolean>(false)
   const [diaQuantity, setDiaQuantity] = useState<number>(1)
@@ -35,6 +46,18 @@ export function PlanAssignmentFields({
   const [customDays, setCustomDays] = useState<number>(0)
   const todayStr = getTodayYYYYMMDD()
   const [startsAt, setStartsAt] = useState<string>(() => todayStr)
+  const [registerSale, setRegisterSale] = useState<boolean>(false)
+  const [salePaymentMethodId, setSalePaymentMethodId] = useState<string>(
+    () => (paymentMethods.find((pm) => pm.key === 'cash') ?? paymentMethods[0])?.id ?? ''
+  )
+  const [saleCustomPaymentMethod, setSaleCustomPaymentMethod] = useState<string>('')
+  const showSaleOption = canRegisterSale && paymentMethods.length > 0
+  const [selectedPromotionId, setSelectedPromotionId] = useState<string>('')
+  const selectedPromotion = selectedPromotionId
+    ? promotions.find((p) => p.id === selectedPromotionId) || null
+    : null
+  const promotionDiscount = selectedPromotion ? computePromotionDiscount(selectedPromotion, customPrice) : 0
+  const priceToCharge = Math.round(customPrice - promotionDiscount)
 
   const isFutureStart = Boolean(startsAt && startsAt > todayStr)
 
@@ -312,6 +335,29 @@ export function PlanAssignmentFields({
             </>
           )}
 
+          {promotions.length > 0 && (
+            <div className="input-group">
+              <label className="input-label text-xs" htmlFor="promotion_id">Promoción (Opcional)</label>
+              <select
+                id="promotion_id"
+                name="promotion_id"
+                value={selectedPromotionId}
+                onChange={(e) => setSelectedPromotionId(e.target.value)}
+                className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl text-sm"
+              >
+                <option value="">Sin promoción</option>
+                {promotions.map((promotion) => (
+                  <option key={promotion.id} value={promotion.id}>
+                    {promotion.title} (-{formatPromotionDiscount(promotion)})
+                  </option>
+                ))}
+              </select>
+              {selectedPromotion?.description && (
+                <p className="text-[10px] text-muted-foreground mt-1">{selectedPromotion.description}</p>
+              )}
+            </div>
+          )}
+
           <div className="bg-accent/10 border border-accent/20 rounded-xl p-4 flex flex-col gap-2 mt-2">
             <div className="flex justify-between items-center mb-1">
               <p className="text-xs text-accent font-bold uppercase tracking-wider">Previsualización</p>
@@ -353,6 +399,22 @@ export function PlanAssignmentFields({
               <span className="text-accent/80 font-medium">Nueva Fecha Expiración:</span>
               <span className="font-bold text-accent">{projectedExpirationStr || 'N/A'}</span>
             </div>
+            {selectedPromotion && (
+              <>
+                <div className="flex justify-between items-center text-sm border-t border-accent/10 pt-2 mt-1">
+                  <span className="text-muted-foreground">Precio del plan:</span>
+                  <span className="font-medium tabular-nums">C${customPrice.toLocaleString('es-NI')}</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">Promo {selectedPromotion.title}:</span>
+                  <span className="font-medium text-warning tabular-nums">-C${promotionDiscount.toLocaleString('es-NI')}</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-accent/80 font-medium">Total a cobrar:</span>
+                  <span className="font-bold text-accent tabular-nums">C${priceToCharge.toLocaleString('es-NI')}</span>
+                </div>
+              </>
+            )}
             {isFutureStart && (
               <p className="text-[11px] text-muted-foreground mt-2 pt-2 border-t border-accent/10 leading-relaxed">
                 {showRollover && currentRollover > 0
@@ -376,6 +438,52 @@ export function PlanAssignmentFields({
                   Descuenta una visita hoy (ej. si el cliente ya está en el gimnasio).
                 </span>
               </label>
+            </div>
+          )}
+
+          {showSaleOption && (
+            <div className="mt-4 bg-black/20 p-3 rounded-xl border border-white/5 flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  id="register_sale"
+                  name="register_sale"
+                  checked={registerSale}
+                  onChange={(e) => setRegisterSale(e.target.checked)}
+                  className="w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
+                />
+                <label htmlFor="register_sale" className="text-sm font-medium cursor-pointer flex-1">
+                  Registrar venta
+                  <span className="block text-xs text-muted-foreground font-normal">
+                    Crea la venta en el módulo de ventas por{' '}
+                    <span className="tabular-nums">
+                      C${priceToCharge.toLocaleString('es-NI')}
+                    </span>
+                    {selectedPromotion ? ' (con promoción)' : ''}
+                    . Requiere caja abierta.
+                  </span>
+                </label>
+              </div>
+
+              {registerSale && (
+                <>
+                  <PaymentMethodSelector
+                    paymentMethods={paymentMethods}
+                    selectedId={salePaymentMethodId}
+                    onSelect={setSalePaymentMethodId}
+                    customValue={saleCustomPaymentMethod}
+                    onCustomChange={setSaleCustomPaymentMethod}
+                    required
+                  />
+                  <input type="hidden" name="sale_payment_method_id" value={salePaymentMethodId} />
+                  <input type="hidden" name="sale_custom_payment_method" value={saleCustomPaymentMethod} />
+                  {customPrice <= 0 && (
+                    <p className="text-xs text-warning">
+                      El precio a cobrar debe ser mayor a 0 para registrar la venta.
+                    </p>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>

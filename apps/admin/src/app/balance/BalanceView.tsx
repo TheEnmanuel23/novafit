@@ -182,6 +182,9 @@ export function BalanceView({
   const [isOpenCashModalOpen, setIsOpenCashModalOpen] = useState(false)
   const [openingAmountStr, setOpeningAmountStr] = useState('0')
   const [openingNotes, setOpeningNotes] = useState('')
+  const [openingDateYMD, setOpeningDateYMD] = useState(() =>
+    toTimezoneYYYYMMDD(new Date(), APP_TIMEZONE)
+  )
   const [isCloseCashModalOpen, setIsCloseCashModalOpen] = useState(false)
   const [countedCashStr, setCountedCashStr] = useState('')
   const [closingNotes, setClosingNotes] = useState('')
@@ -669,7 +672,7 @@ export function BalanceView({
     const amount = parseFloat(openingAmountStr) || 0
 
     startCashTransition(async () => {
-      const res = await openCashRegisterAction(amount, openingNotes)
+      const res = await openCashRegisterAction(amount, openingNotes, openingDateYMD)
       if (res.error) {
         setFeedbackError(res.error)
       } else {
@@ -865,6 +868,7 @@ export function BalanceView({
                   onClick={() => {
                     setFeedbackError(null)
                     setOpeningAmountStr('0')
+                    setOpeningDateYMD(toTimezoneYYYYMMDD(new Date(), APP_TIMEZONE))
                     setIsOpenCashModalOpen(true)
                   }}
                   className="btn !min-h-10 px-5 text-xs font-bold rounded-full bg-[#1e2433] hover:bg-[#272f42] text-white border border-white/15 shadow-md"
@@ -1565,6 +1569,7 @@ export function BalanceView({
                   onClick={() => {
                     setFeedbackError(null)
                     setOpeningAmountStr('0')
+                    setOpeningDateYMD(toTimezoneYYYYMMDD(new Date(), APP_TIMEZONE))
                     setIsOpenCashModalOpen(true)
                   }}
                   className="btn btn-primary !min-h-10 px-5 text-xs rounded-xl mt-2"
@@ -1747,6 +1752,27 @@ export function BalanceView({
                     className="input pl-11 text-lg font-bold"
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="opening_date" className="text-sm font-semibold">
+                  Fecha de apertura *
+                </label>
+                <input
+                  id="opening_date"
+                  type="date"
+                  required
+                  max={toTimezoneYYYYMMDD(new Date(), APP_TIMEZONE)}
+                  value={openingDateYMD}
+                  onChange={(e) => setOpeningDateYMD(e.target.value)}
+                  className="input text-sm"
+                />
+                {openingDateYMD &&
+                  openingDateYMD !== toTimezoneYYYYMMDD(new Date(), APP_TIMEZONE) && (
+                    <p className="text-xs text-muted-foreground">
+                      La caja se registrará como abierta desde el inicio de ese día.
+                    </p>
+                  )}
               </div>
 
               <div className="flex flex-col gap-1.5">

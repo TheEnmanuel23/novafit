@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { getCurrentStaff, hasRole } from '@novafit/supabase'
+import { getCurrentStaff, hasRole, getActivePromotions } from '@novafit/supabase'
 import { getMemberById } from '@novafit/supabase/src/queries/members'
 import { getActivePlans } from '@novafit/supabase/src/queries/plans'
 import { getMemberPlanHistory } from '@novafit/supabase/src/queries/member-plans'
@@ -9,6 +9,8 @@ import { getMemberAttendances } from '@novafit/supabase/src/queries/checkin'
 import { EditMemberModal } from '@/components/EditMemberModal'
 import { DeactivateMemberButton } from '@/components/DeactivateMemberButton'
 import { AssignPlanModal } from '@/components/AssignPlanModal'
+import { getPaymentMethods } from '@novafit/supabase/src/queries/sales'
+import { canRegisterSales } from '@/lib/plan-sale'
 import { ActivatePlanButton } from '@/components/ActivatePlanButton'
 import { isPlanExpired } from '@novafit/supabase/src/utils/member'
 import { getAppDate } from '@novafit/supabase/src/utils/date'
@@ -49,6 +51,11 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
   }
 
   const plans = await getActivePlans(supabase)
+  const [paymentMethods, canRegisterSale, promotions] = await Promise.all([
+    getPaymentMethods(supabase),
+    canRegisterSales(currentUser),
+    getActivePromotions(supabase),
+  ])
   const planHistory = await getMemberPlanHistory(supabase, member.member_id)
   const attendances = await getMemberAttendances(supabase, member.member_id)
   const appDate = await getAppDate()
@@ -71,14 +78,14 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
         <div className="flex items-center gap-2 ml-auto">
           <AuthorizePasswordResetButton
             memberId={member.member_id}
-            isAllowed={Boolean((member as any).password_reset_allowed)}
+            isAllowed={Boolean(member.password_reset_allowed)}
           />
           <SendWhatsAppStatusButton
             memberId={member.member_id}
             optedIn={Boolean(member.whatsapp_opt_in)}
             hasPhone={Boolean(member.phone)}
           />
-          <ShareMemberAppModal member={member as any} />
+          <ShareMemberAppModal member={member} />
           <EditMemberModal member={member} />
           <DeactivateMemberButton memberId={member.member_id} />
         </div>
@@ -86,7 +93,7 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
 
       <main className="page-content mt-6 flex flex-col gap-6">
         <MemberProfileCards
-          member={member as any}
+          member={member}
           planHistory={planHistory}
           attendances={attendances}
           appDate={appDate}
@@ -97,6 +104,9 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
                 <AssignPlanModal
                   memberId={member.member_id}
                   plans={plans}
+                  paymentMethods={paymentMethods}
+                  canRegisterSale={canRegisterSale}
+                  promotions={promotions}
                   currentRollover={member.active_plan.visits_remaining}
                   currentPlanExpiration={latestPlanExpiration}
                 />
@@ -112,11 +122,14 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
             <AssignPlanModal
               memberId={member.member_id}
               plans={plans}
+              paymentMethods={paymentMethods}
+              canRegisterSale={canRegisterSale}
+              promotions={promotions}
               currentRollover={0}
               currentPlanExpiration={latestPlanExpiration}
             />
           }
-          renderScheduledPlanActions={(sp: any) => (
+          renderScheduledPlanActions={(sp) => (
             <>
               <ActivatePlanButton
                 planId={sp.id}
@@ -126,7 +139,7 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
               <EditPlanModal memberPlan={sp} memberId={member.member_id} />
             </>
           )}
-          renderHistoryPlanActions={(mp: any) =>
+          renderHistoryPlanActions={(mp) =>
             !isPlanExpired(mp, appDate) ? (
               <EditPlanModal memberPlan={mp} memberId={member.member_id} />
             ) : null

@@ -7,11 +7,13 @@ import type {
   PaymentMethod,
   ProductCategory,
   ProductWithDetails,
+  Promotion,
   SalePaymentStatus,
   SaleWithDetails,
 } from '@novafit/types'
 import { formatDateTime } from '@novafit/supabase/src/utils/date'
 import { getUnitDefinition } from '@novafit/supabase/src/queries/inventory'
+import { computePromotionDiscount, formatPromotionDiscount } from '@novafit/supabase/src/utils/promotion'
 import { createSaleAction, deleteSaleAction } from '@/app/actions/sales'
 import { PaymentMethodSelector } from '@/components/PaymentMethodSelector'
 
@@ -53,6 +55,7 @@ export function SalesView({
   initialProducts,
   initialCategories,
   paymentMethods,
+  promotions = [],
   clients,
   staffList,
   currentStaff,
@@ -65,6 +68,8 @@ export function SalesView({
   initialProducts: ProductWithDetails[]
   initialCategories: ProductCategory[]
   paymentMethods: PaymentMethod[]
+  /** Active promotions the cashier can apply as the sale discount. */
+  promotions?: Promotion[]
   clients: ClientOption[]
   staffList: StaffOption[]
   currentStaff: StaffOption
@@ -116,6 +121,7 @@ export function SalesView({
   const clientDropdownRef = useRef<HTMLDivElement>(null)
   const clientSearchInputRef = useRef<HTMLInputElement>(null)
   const [discountStr, setDiscountStr] = useState('0')
+  const [selectedPromotionId, setSelectedPromotionId] = useState<string>('')
   const [receiptName, setReceiptName] = useState('')
   const [receiptDetails, setReceiptDetails] = useState('')
 
@@ -257,10 +263,12 @@ export function SalesView({
   }, [cart])
 
   const currentSubtotal = isFreeSaleMode ? freeAmountNum : cartSubtotal
-  const discountNum = Math.min(
-    currentSubtotal,
-    Math.max(0, parseFloat(discountStr) || 0)
-  )
+  const selectedPromotion = selectedPromotionId
+    ? promotions.find((p) => p.id === selectedPromotionId) || null
+    : null
+  const discountNum = selectedPromotion
+    ? computePromotionDiscount(selectedPromotion, currentSubtotal)
+    : Math.min(currentSubtotal, Math.max(0, parseFloat(discountStr) || 0))
   const finalTotal = Number(Math.max(0, currentSubtotal - discountNum).toFixed(2))
 
   const totalItemsCount = useMemo(() => {
@@ -318,6 +326,7 @@ export function SalesView({
         assignedStaffId,
         memberId: selectedMemberId || null,
         discount: discountNum,
+        promotionId: selectedPromotion?.id || null,
         receiptName: receiptName.trim() || undefined,
         receiptDetails: receiptDetails.trim() || undefined,
         items: isFreeSaleMode
@@ -345,6 +354,7 @@ export function SalesView({
         setFreeAmountStr('')
         setFreeConcept('')
         setDiscountStr('0')
+        setSelectedPromotionId('')
         setReceiptName('')
         setReceiptDetails('')
         setSelectedMemberId('')
@@ -1315,6 +1325,11 @@ export function SalesView({
                                 Desc: -C${formatMoney(sale.discount)}
                               </div>
                             )}
+                            {sale.promotion && (
+                              <div className="text-[10px] text-accent max-w-[10rem] truncate ml-auto" title={sale.promotion.title}>
+                                Promo: {sale.promotion.title}
+                              </div>
+                            )}
                           </div>
                           {permissions.canDelete && (
                             <button
@@ -1702,9 +1717,35 @@ export function SalesView({
                   </span>
                 </div>
 
+                {promotions.length > 0 && (
+                  <div className="flex items-center justify-between gap-4">
+                    <label htmlFor="promotion_select" className="text-xs font-semibold">
+                      Promoción
+                    </label>
+                    <select
+                      id="promotion_select"
+                      value={selectedPromotionId}
+                      onChange={(e) => setSelectedPromotionId(e.target.value)}
+                      className="input h-9 py-1 text-sm max-w-[14rem] min-w-[9rem]"
+                    >
+                      <option value="">Sin promoción</option>
+                      {promotions.map((promotion) => (
+                        <option key={promotion.id} value={promotion.id}>
+                          {promotion.title} (-{formatPromotionDiscount(promotion)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between gap-4">
                   <label htmlFor="discount_input" className="text-xs font-semibold">
                     Descuento (C$)
+                    {selectedPromotion && (
+                      <span className="block text-[10px] font-normal text-accent">
+                        Calculado por la promoción
+                      </span>
+                    )}
                   </label>
                   <div className="flex items-center bg-surface border border-border focus-within:border-accent rounded-xl px-3 py-1.5 w-36">
                     <span className="text-xs text-muted-foreground mr-1.5">C$</span>
@@ -1714,9 +1755,10 @@ export function SalesView({
                       step="0.01"
                       min="0"
                       max={currentSubtotal}
-                      value={discountStr}
+                      value={selectedPromotion ? String(discountNum) : discountStr}
                       onChange={(e) => setDiscountStr(e.target.value)}
-                      className="w-full bg-transparent text-right font-bold text-sm focus:outline-none"
+                      readOnly={!!selectedPromotion}
+                      className="w-full bg-transparent text-right font-bold text-sm tabular-nums focus:outline-none read-only:text-accent"
                     />
                   </div>
                 </div>
