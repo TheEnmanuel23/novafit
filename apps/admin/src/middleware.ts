@@ -1,5 +1,6 @@
-import { createServerClient } from '@supabase/ssr'
+import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { safeNextPath } from '@/lib/safe-next'
 
 // Public routes that don't require authentication
 // /api/cron and /api/whatsapp authenticate with their own secrets (CRON_SECRET, Meta signature)
@@ -16,7 +17,7 @@ export async function middleware(request: NextRequest) {
         getAll() {
           return request.cookies.getAll()
         },
-        setAll(cookiesToSet: { name: string; value: string; options: any }[]) {
+        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           )
@@ -46,6 +47,10 @@ export async function middleware(request: NextRequest) {
   if (!user && !isPublic) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = '/login'
+    // Come back to the OAuth consent screen after signing in (connecting Claude to the MCP server).
+    const next = safeNextPath(request.nextUrl.pathname + request.nextUrl.search)
+    loginUrl.search = ''
+    if (next) loginUrl.searchParams.set('next', next)
     console.log(`Middleware redirecting to loginUrl: ${loginUrl.toString()}`)
     return NextResponse.redirect(loginUrl)
   }

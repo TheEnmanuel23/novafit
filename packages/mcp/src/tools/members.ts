@@ -2,8 +2,8 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { getAppDate, getTodayYYYYMMDD, toPeriodYYYYMMDD } from '@novafit/supabase/src/utils/date'
 import { computeMemberState } from '@novafit/supabase/src/utils/member'
-import { getDb, fetchAll } from '../db.js'
-import { safe, resolveRange } from '../util.js'
+import { fetchAll, type Db } from '../db'
+import { safe, resolveRange } from '../util'
 
 const MEMBER_SELECT = `
   id, member_id, name, phone, email, username, date_of_birth, whatsapp_opt_in, created_at,
@@ -33,10 +33,10 @@ function shapePlan(p: PlanRow & { visits_remaining?: number }) {
 }
 
 /** Load all non-deleted members with computed plan state (same logic as the admin app). */
-async function loadMembersWithState() {
+async function loadMembersWithState(db: Db) {
   const now = await getAppDate()
   const rows = await fetchAll<Record<string, any>>((from, to) =>
-    getDb().from('members').select(MEMBER_SELECT).eq('deleted', false).order('created_at').range(from, to) as any
+    db().from('members').select(MEMBER_SELECT).eq('deleted', false).order('created_at').range(from, to) as any
   )
   return rows.map((m) => {
     const state = computeMemberState(m['member_plans'], now)
@@ -44,7 +44,7 @@ async function loadMembersWithState() {
   })
 }
 
-export function registerMembers(server: McpServer) {
+export function registerMembers(server: McpServer, db: Db) {
   server.registerTool(
     'list_members',
     {
@@ -65,7 +65,7 @@ export function registerMembers(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     safe(async (a) => {
-      const all = await loadMembersWithState()
+      const all = await loadMembersWithState(db)
       const s = a.search?.toLowerCase()
       const withContact = a.include_contact ?? true
 
@@ -105,9 +105,9 @@ export function registerMembers(server: McpServer) {
       annotations: { readOnlyHint: true },
     },
     safe(async ({ query }) => {
-      const db = getDb()
+      const client = db()
       const isUuid = /^[0-9a-f-]{36}$/i.test(query)
-      const base = db.from('members').select(MEMBER_SELECT).eq('deleted', false)
+      const base = client.from('members').select(MEMBER_SELECT).eq('deleted', false)
       const { data, error } = isUuid
         ? await base.eq('member_id', query).limit(5)
         : await base.or(`name.ilike.%${query.replace(/[,()]/g, ' ')}%,username.ilike.%${query.replace(/[,()]/g, ' ')}%,phone.ilike.%${query.replace(/[,()]/g, ' ')}%`).limit(5)
@@ -118,8 +118,8 @@ export function registerMembers(server: McpServer) {
       const m: any = data[0]
       const state = computeMemberState(m.member_plans, await getAppDate())
       const [att, tx] = await Promise.all([
-        db.from('attendances').select('scanned_at, balance_before, balance_after').eq('member_id', m.member_id).order('scanned_at', { ascending: false }).limit(30),
-        db.from('transactions').select('created_at, visits_added, amount_paid, plan_id').eq('member_id', m.member_id).order('created_at', { ascending: false }).limit(20),
+        client.from('attendances').select('scanned_at, balance_before, balance_after').eq('member_id', m.member_id).order('scanned_at', { ascending: false }).limit(30),
+        client.from('transactions').select('created_at, visits_added, amount_paid, plan_id').eq('member_id', m.member_id).order('created_at', { ascending: false }).limit(20),
       ])
       return {
         member: { member_id: m.member_id, name: m.name, username: m.username, phone: m.phone, email: m.email, date_of_birth: m.date_of_birth, whatsapp_opt_in: m.whatsapp_opt_in },
@@ -144,7 +144,7 @@ export function registerMembers(server: McpServer) {
       const days = within_days ?? 7
       const today = getTodayYYYYMMDD()
       const limitDate = toPeriodYYYYMMDD(new Date(Date.parse(`${today}T00:00:00Z`) + days * 86400000))
-      const all = await loadMembersWithState()
+      const all = await loadMembersWithState(db)
       const rows = all
         .filter(({ state }) => state.active_plan)
         .map(({ m, state }) => ({ m, p: shapePlan(state.active_plan as any) }))
@@ -170,7 +170,7 @@ export function registerMembers(server: McpServer) {
     safe(async (a) => {
       const r = resolveRange(a.from, a.to)
       const rows = await fetchAll<{ member_id: string; scanned_at: string }>((f, t) =>
-        getDb().from('attendances').select('member_id, scanned_at').gte('scanned_at', r.startISO).lte('scanned_at', r.endISO).order('scanned_at').range(f, t) as any
+        db().from('attendances').select('member_id, scanned_at').gte('scanned_at', r.startISO).lte('scanned_at', r.endISO).order('scanned_at').range(f, t) as any
       )
       const fmt = (d: string, o: Intl.DateTimeFormatOptions) =>
         new Intl.DateTimeFormat('en-US', { timeZone: 'America/Managua', ...o }).format(new Date(d))
@@ -187,7 +187,7 @@ export function registerMembers(server: McpServer) {
       }
       const topIds = Object.entries(perMember).sort((x, y) => y[1] - x[1]).slice(0, a.top_n ?? 10)
       const { data: names } = topIds.length
-        ? await getDb().from('members').select('member_id, name, username').in('member_id', topIds.map(([id]) => id))
+        ? await db().from('members').select('member_id, name, username').in('member_id', topIds.map(([id]) => id))
         : { data: [] as any[] }
       const nameOf = new Map((names ?? []).map((n: any) => [n.member_id, n]))
       return {

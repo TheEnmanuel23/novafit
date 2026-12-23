@@ -5,6 +5,11 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { signIn } from '../actions/auth'
 
+function NextField() {
+  const next = useSearchParams().get('next')
+  return next ? <input type="hidden" name="next" value={next} /> : null
+}
+
 function DeactivatedNotice({ hasActionError }: { hasActionError: boolean }) {
   const searchParams = useSearchParams()
   if (hasActionError || searchParams.get('deactivated') !== '1') {
@@ -55,6 +60,7 @@ export default function LoginPage() {
             )}
             <Suspense fallback={null}>
               <DeactivatedNotice hasActionError={Boolean(state?.error)} />
+              <NextField />
             </Suspense>
 
             <div className="input-group">
