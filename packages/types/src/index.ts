@@ -47,6 +47,12 @@ export interface MemberPlan {
   starts_at?: string;
   expiration_date: string;
   status: MemberPlanStatus;
+  /** C$ list price at purchase time; null when bought before amounts were recorded. */
+  list_price?: number | null;
+  /** C$ actually charged; null when bought before amounts were recorded. */
+  amount_charged?: number | null;
+  /** list_price - amount_charged, computed by the database. */
+  discount_amount?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -312,6 +318,8 @@ export interface Sale {
   receipt_name: string | null;
   receipt_details: string | null;
   promotion_id?: string | null;
+  /** Plan paid by this sale, when it was registered while assigning a plan. */
+  member_plan_id?: string | null;
   deleted: boolean;
   created_at: string;
   updated_at: string;

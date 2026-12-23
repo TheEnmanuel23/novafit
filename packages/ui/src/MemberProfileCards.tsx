@@ -309,6 +309,20 @@ export function MemberPlanHistoryCard({
                     {mp.visits_purchased - mp.visits_used} <span className="text-muted-foreground font-normal">días</span>
                   </p>
                 </div>
+                {showAuditInfo && mp.amount_charged != null && (
+                  <div>
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Cobrado</p>
+                    <p className="text-xs font-medium tabular-nums">
+                      C${Number(mp.amount_charged).toLocaleString('es-NI')}
+                      {Number(mp.discount_amount) > 0 && (
+                        <span className="text-muted-foreground font-normal">
+                          {' '}(lista C${Number(mp.list_price).toLocaleString('es-NI')}, desc. C$
+                          {Number(mp.discount_amount).toLocaleString('es-NI')})
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
               </div>
               {showAuditInfo && (
                 <div className="flex flex-col sm:flex-row sm:gap-6 gap-2 mt-2 pt-3 border-t border-ink/5 text-[10px] text-muted-foreground">

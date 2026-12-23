@@ -9,6 +9,7 @@ import {
   toPeriodYYYYMMDD,
   toTimezoneYYYYMMDD,
 } from '@novafit/supabase/src/utils/date';
+import { computePlanAmounts } from '@novafit/supabase/src/utils/plan-price';
 import { isPlanActive, isPlanScheduled } from '@novafit/supabase/src/utils/member';
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MemberPlan } from '@novafit/types'
@@ -323,6 +324,8 @@ export async function processRecharge(
     memberId: string
     planId: string
     amountPaid: number
+    /** Plan price before the promotion discount; list price and amount charged are stored on the plan. */
+    price: number
     registeredBy: string | null
     startsAt?: Date
     customVisits?: number
@@ -351,6 +354,11 @@ export async function processRecharge(
   const visitsIncluded = input.customVisits ?? plan.visits_included
   const expirationDays = input.customDays ?? plan.expiration_days
   let newVisitsUsed = input.customVisitsUsed || 0;
+  const { listPrice, amountCharged } = computePlanAmounts(plan, {
+    visits: visitsIncluded,
+    price: input.price,
+    promotionDiscount: input.discountAmount ?? 0,
+  });
 
   // Clean up any stale past plans whose expiration_date already passed
   await supabase
@@ -376,6 +384,8 @@ export async function processRecharge(
         starts_at: startsAt.toISOString(),
         expiration_date: newExpiration.toISOString(),
         status: 'active',
+        list_price: listPrice,
+        amount_charged: amountCharged,
       })
       .select()
       .single()
@@ -474,6 +484,8 @@ export async function processRecharge(
       starts_at: startsAt.toISOString(),
       expiration_date: newExpiration.toISOString(),
       status: 'active',
+      list_price: listPrice,
+      amount_charged: amountCharged,
     })
     .select()
     .single()

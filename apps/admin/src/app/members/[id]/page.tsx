@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentStaff, hasRole, getActivePromotions } from '@novafit/supabase'
-import { getMemberById } from '@novafit/supabase/src/queries/members'
+import { getMemberById, findLikelySameMembers } from '@novafit/supabase/src/queries/members'
 import { getActivePlans } from '@novafit/supabase/src/queries/plans'
 import { getMemberPlanHistory } from '@novafit/supabase/src/queries/member-plans'
 import { getMemberAttendances } from '@novafit/supabase/src/queries/checkin'
@@ -58,6 +58,11 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
   ])
   const planHistory = await getMemberPlanHistory(supabase, member.member_id)
   const attendances = await getMemberAttendances(supabase, member.member_id)
+  const possibleDuplicates = await findLikelySameMembers(supabase, {
+    name: member.name,
+    phone: member.phone,
+    excludeMemberId: member.member_id,
+  })
   const appDate = await getAppDate()
   const scheduledPlans = member.scheduled_plans ?? []
   const latestPlanExpiration =
@@ -92,6 +97,26 @@ export default async function MemberDetailsPage({ params }: { params: Promise<{ 
       </header>
 
       <main className="page-content mt-6 flex flex-col gap-6">
+        {possibleDuplicates.length > 0 && (
+          <section className="rounded-xl bg-warning/10 border border-warning/30 p-4 flex flex-col gap-2 text-sm">
+            <h2 className="font-semibold text-warning">Posible cuenta duplicada</h2>
+            <p className="text-xs text-muted-foreground">
+              Estas cuentas tienen el mismo nombre o teléfono. Si son la misma persona, usa solo una para sus planes y visitas.
+            </p>
+            <ul className="flex flex-col gap-1.5">
+              {possibleDuplicates.slice(0, 10).map((d) => (
+                <li key={d.member_id}>
+                  <Link href={`/members/${d.member_id}`} className="font-medium hover:text-accent transition-colors">
+                    {d.name} <span className="text-xs text-muted-foreground">{d.username}{d.phone ? ` • ${d.phone}` : ''}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {possibleDuplicates.length > 10 && (
+              <p className="text-xs text-muted-foreground">y {possibleDuplicates.length - 10} más.</p>
+            )}
+          </section>
+        )}
         <MemberProfileCards
           member={member}
           planHistory={planHistory}

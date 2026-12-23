@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { startTransition, useActionState, useState } from 'react'
 import Link from 'next/link'
 import { useDebouncedCallback } from 'use-debounce'
 import type { PaymentMethod, Plan, Promotion } from '@novafit/types'
@@ -15,12 +15,11 @@ type NewMemberFormProps = {
 }
 
 type DuplicateMatch = {
-  id: string
   member_id: string
   name: string
   username: string
   phone: string | null
-  status: string
+  status?: string
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -36,6 +35,8 @@ export function NewMemberForm({ plans, paymentMethods, canRegisterSale, promotio
   const [selectedPlanId, setSelectedPlanId] = useState<string>('')
   const [nameMatches, setNameMatches] = useState<DuplicateMatch[]>([])
   const [phoneMatches, setPhoneMatches] = useState<DuplicateMatch[]>([])
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false)
+  const blockingDuplicates: DuplicateMatch[] = state?.duplicates ?? []
 
   const checkName = useDebouncedCallback(async (value: string) => {
     const trimmed = value.trim()
@@ -48,7 +49,15 @@ export function NewMemberForm({ plans, paymentMethods, canRegisterSale, promotio
   }, 350)
 
   return (
-    <form className="flex flex-col gap-6" action={formAction}>
+    <form
+      className="flex flex-col gap-6"
+      onSubmit={(e) => {
+        // Not `action={...}`: React clears the form after an action, losing what was typed on an error
+        e.preventDefault()
+        const formData = new FormData(e.currentTarget)
+        startTransition(() => formAction(formData))
+      }}
+    >
       {state?.error && (
         <div className="bg-error/10 border border-error/20 text-error px-4 py-3 rounded-xl text-sm font-medium">
           {state.error}
@@ -65,7 +74,10 @@ export function NewMemberForm({ plans, paymentMethods, canRegisterSale, promotio
             name="name"
             type="text"
             autoComplete="off"
-            onChange={(e) => checkName(e.target.value)}
+            onChange={(e) => {
+              setConfirmDuplicate(false)
+              checkName(e.target.value)
+            }}
             onBlur={(e) => {
               e.currentTarget.value = e.currentTarget.value.trim().replace(/\s+/g, ' ')
             }}
@@ -94,6 +106,7 @@ export function NewMemberForm({ plans, paymentMethods, canRegisterSale, promotio
             autoComplete="off"
             onInput={(e) => {
               e.currentTarget.value = e.currentTarget.value.replace(/[^0-9-]/g, '').trim()
+              setConfirmDuplicate(false)
               checkPhone(e.currentTarget.value)
             }}
             onBlur={(e) => {
@@ -144,6 +157,26 @@ export function NewMemberForm({ plans, paymentMethods, canRegisterSale, promotio
         />
       </section>
 
+      {blockingDuplicates.length > 0 && (
+        <div className="flex flex-col gap-3" role="alert">
+          <DuplicateWarningBox
+            title="Ya existe una cuenta con el mismo nombre o teléfono:"
+            matches={blockingDuplicates}
+          />
+          <label htmlFor="confirm_duplicate" className="flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 cursor-pointer">
+            <input
+              type="checkbox"
+              id="confirm_duplicate"
+              name="confirm_duplicate"
+              checked={confirmDuplicate}
+              onChange={(e) => setConfirmDuplicate(e.target.checked)}
+              className="w-5 h-5 rounded border-white/20 bg-black/40 accent-accent"
+            />
+            <span className="text-sm font-medium">Es otra persona, crear la cuenta de todas formas</span>
+          </label>
+        </div>
+      )}
+
       <button type="submit" disabled={pending} className="btn h-14 text-base font-bold text-white bg-gradient-to-r from-accent to-[#818cf8] border-none shadow-[0_0_30px_-5px_rgba(99,102,241,0.6)] hover:shadow-[0_0_50px_-5px_rgba(99,102,241,0.8)] hover:scale-[1.02] transition-all rounded-xl mt-2">
         {pending ? 'Registrando...' : 'Registrar y Generar QR'}
       </button>
@@ -171,7 +204,7 @@ function DuplicateWarningBox({
       <div className="flex flex-col gap-1.5">
         {matches.map((m) => (
           <div
-            key={m.id}
+            key={m.member_id}
             className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/30 border border-white/5"
           >
             <div className="min-w-0">

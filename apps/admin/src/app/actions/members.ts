@@ -6,7 +6,8 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
 import { getCurrentStaff, hasRole } from '@novafit/supabase'
-import { generateUniqueUsername, createMember, updateMemberDetails, softDeleteMember, findDuplicateMembers } from '@novafit/supabase/src/queries/members'
+import { generateUniqueUsername, createMember, updateMemberDetails, softDeleteMember, findDuplicateMembers, findLikelySameMembers } from '@novafit/supabase/src/queries/members'
+import { computePlanAmounts } from '@novafit/supabase/src/utils/plan-price'
 import { notifyPlanPurchased, sendPlanStatus } from '@/lib/whatsapp/plan-notifications'
 import { readPlanSaleRequest, validatePlanSale, registerPlanSale, readPlanPromotion } from '@/lib/plan-sale'
 
@@ -65,8 +66,26 @@ export async function registerMember(prevState: unknown, formData: FormData) {
       return { error: 'Fecha de inicio inválida.' }
     }
 
+    if (formData.get('confirm_duplicate') !== 'on') {
+      const duplicates = await findLikelySameMembers(supabase, { name, phone })
+      if (duplicates.length > 0) {
+        return {
+          error: 'Ya existe un miembro con el mismo nombre o teléfono. Revisa la lista antes de crear otra cuenta.',
+          duplicates: duplicates.slice(0, 5),
+        }
+      }
+    }
+
+    const { data: plan } = await supabase.from('plans').select('key, price').eq('id', planId).maybeSingle()
+    if (!plan) return { error: 'El plan seleccionado no existe.' }
+
     const promotion = await readPlanPromotion(supabase, formData, customPrice)
     if (promotion && 'error' in promotion) return { error: promotion.error }
+    const { listPrice, amountCharged } = computePlanAmounts(plan, {
+      visits: customVisits,
+      price: customPrice,
+      promotionDiscount: promotion?.discount ?? 0,
+    })
     // transactions.amount_paid is a whole-córdoba INTEGER column
     const amountPaid = Math.round(customPrice - (promotion?.discount ?? 0))
 
@@ -100,7 +119,9 @@ export async function registerMember(prevState: unknown, formData: FormData) {
         expiration_date: expirationDate.toISOString(),
         visits_purchased: customVisits,
         visits_used: customVisitsUsed,
-        status: 'active'
+        status: 'active',
+        list_price: listPrice,
+        amount_charged: amountCharged,
       })
       .select()
       .single()
@@ -140,6 +161,7 @@ export async function registerMember(prevState: unknown, formData: FormData) {
       const { error: saleError } = await registerPlanSale(supabase, staff, {
         request: saleRequest,
         memberId: member.member_id,
+        memberPlanId: memberPlan.id,
         memberName: name,
         planId,
         visits: customVisits,
@@ -269,6 +291,7 @@ export async function assignPlanAction(prevState: unknown, formData: FormData) {
       memberId,
       planId,
       amountPaid: Math.round(basePrice - (promotion?.discount ?? 0)),
+      price: basePrice,
       promotionId: promotion?.promotionId ?? null,
       discountAmount: promotion?.discount ?? 0,
       registeredBy: staff.id,
@@ -298,6 +321,7 @@ export async function assignPlanAction(prevState: unknown, formData: FormData) {
       const { error: saleError } = await registerPlanSale(supabase, staff, {
         request: saleRequest,
         memberId,
+        memberPlanId: newPlan.id,
         memberName: memberRow?.name || '',
         planId,
         visits: isNaN(customVisits) ? 0 : customVisits,
@@ -339,6 +363,11 @@ export async function updatePlanAction(prevState: unknown, formData: FormData) {
     const startsAtStr = formData.get('starts_at') as string
     const expiresAtStr = formData.get('expiration_date') as string
     const status = formData.get('status') as string
+    const amountChargedStr = ((formData.get('amount_charged') as string) || '').trim()
+    const amountCharged = Number(amountChargedStr)
+    if (amountChargedStr && (!Number.isFinite(amountCharged) || amountCharged < 0)) {
+      return { error: 'El monto cobrado debe ser un número mayor o igual a 0.' }
+    }
     
     if (!planId || !memberId) {
       return { error: 'ID de plan y miembro son requeridos.' }
@@ -363,6 +392,7 @@ export async function updatePlanAction(prevState: unknown, formData: FormData) {
         visits_used: isNaN(visitsUsed) ? undefined : visitsUsed,
         starts_at: startsAtISO,
         expiration_date: expiresAtISO,
+        amount_charged: amountChargedStr ? amountCharged : undefined,
         status: status === 'active' || status === 'expired' ? status : undefined,
         updated_at: appDate.toISOString()
       })
