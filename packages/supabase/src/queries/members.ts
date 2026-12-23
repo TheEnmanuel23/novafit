@@ -1,5 +1,6 @@
 import { getAppDate, getManaguaDayRange, getPeriodDayRange } from '@novafit/supabase/src/utils/date';
 import { computeMemberState } from '@novafit/supabase/src/utils/member';
+import { isLikelySameMember } from '@novafit/supabase/src/utils/member-duplicates';
 import { syncMemberPlans } from '@novafit/supabase/src/queries/member-plans';
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Member, MemberWithStatus } from '@novafit/types'
@@ -449,4 +450,27 @@ export async function findDuplicateMembers(
   })
 }
 
+export type DuplicateCandidate = Pick<Member, 'member_id' | 'name' | 'username' | 'phone'>
 
+/** Existing members with the same name (ignoring case and accents) or the same phone. */
+export async function findLikelySameMembers(
+  supabase: SupabaseClient,
+  input: { name: string; phone?: string | null; excludeMemberId?: string }
+): Promise<DuplicateCandidate[]> {
+  const pageSize = 1000
+  const matches: DuplicateCandidate[] = []
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('members')
+      .select('member_id, name, username, phone')
+      .eq('deleted', false)
+      .order('member_id')
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error(`Failed to check duplicate members: ${error.message}`)
+    const rows = (data ?? []) as DuplicateCandidate[]
+    matches.push(
+      ...rows.filter((m) => m.member_id !== input.excludeMemberId && isLikelySameMember(input, m))
+    )
+    if (rows.length < pageSize) return matches
+  }
+}

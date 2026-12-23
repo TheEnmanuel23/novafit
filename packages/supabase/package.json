@@ -6,7 +6,8 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src/"
+    "lint": "eslint src/",
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@novafit/types": "*",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@novafit/config": "*",
+    "tsx": "^4.19.0",
     "typescript": "^5.4.0"
   }
 }

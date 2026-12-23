@@ -49,6 +49,8 @@ export interface CreateSaleInput {
   customPaymentMethod?: string
   assignedStaffId: string
   memberId?: string | null
+  /** member_plans.id paid by this sale; later corrections to the sale update the plan's amount. */
+  memberPlanId?: string | null
   discount: number
   /** Active promotion applied; when set, the discount is computed from it on the server. */
   promotionId?: string | null
@@ -218,6 +220,7 @@ export async function createSaleAction(input: CreateSaleInput) {
         custom_payment_method: input.customPaymentMethod?.trim() || null,
         assigned_staff_id: assignedStaffId,
         member_id: input.memberId || null,
+        member_plan_id: input.memberPlanId || null,
         subtotal,
         discount,
         total,

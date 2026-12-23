@@ -12,6 +12,7 @@ import type {
   SaleWithDetails,
 } from '@novafit/types'
 import { formatDateTime } from '@novafit/supabase/src/utils/date'
+import { matchesClientSearch } from '@novafit/supabase/src/utils/member-duplicates'
 import { getUnitDefinition } from '@novafit/supabase/src/queries/inventory'
 import { computePromotionDiscount, formatPromotionDiscount } from '@novafit/supabase/src/utils/promotion'
 import { createSaleAction, deleteSaleAction } from '@/app/actions/sales'
@@ -178,14 +179,7 @@ export function SalesView({
 
   // Filtered clients for client selector dropdown
   const filteredClients = useMemo(() => {
-    const q = clientSearch.trim().toLowerCase()
-    if (!q) return clients
-    return clients.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.username.toLowerCase().includes(q) ||
-        (c.phone || '').toLowerCase().includes(q)
-    )
+    return clients.filter((c) => matchesClientSearch(c, clientSearch))
   }, [clients, clientSearch])
 
   // Click a product card -> add to cart (or focus it in the top/bottom panel)
@@ -1398,142 +1392,10 @@ export function SalesView({
             </div>
 
             <form onSubmit={handleConfirmSale} className="flex flex-col gap-4">
-              {/* 1. Toggle Pagada / A Crédito */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Estado de la venta
-                </span>
-                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-black/40 border border-border">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentStatus('paid')}
-                    className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      paymentStatus === 'paid'
-                        ? 'bg-success text-white shadow'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <span>✓ Pagada</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentStatus('credit')}
-                    className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      paymentStatus === 'credit'
-                        ? 'bg-warning text-black shadow'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <span>A Crédito</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Current Date by default */}
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="sale_date" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Fecha de la venta
-                </label>
-                <input
-                  id="sale_date"
-                  type="date"
-                  required
-                  value={saleDateYMD}
-                  onChange={(e) => setSaleDateYMD(e.target.value)}
-                  className="input !min-h-11 text-sm"
-                />
-              </div>
-
-              {/* 3. Amount of payments: 1, 2, 3, 4, 5, 6, Otro (input text) */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Cantidad de pagos
-                </span>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {PRESET_INSTALLMENTS.map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setInstallmentPreset(num)}
-                      className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                        installmentPreset === num
-                          ? 'bg-accent text-white border-accent'
-                          : 'bg-surface border-border text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => setInstallmentPreset('other')}
-                    className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                      installmentPreset === 'other'
-                        ? 'bg-accent text-white border-accent'
-                        : 'bg-surface border-border text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    Otro
-                  </button>
-                </div>
-
-                {installmentPreset === 'other' && (
-                  <div className="mt-1">
-                    <input
-                      type="number"
-                      min="1"
-                      max="120"
-                      value={customInstallmentsStr}
-                      onChange={(e) => setCustomInstallmentsStr(e.target.value)}
-                      placeholder="Ingresa el número de pagos..."
-                      className="input !min-h-10 text-sm"
-                      required
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* 4. Method of payment (1-click cards with icon above label, from payment_methods table) */}
-              <PaymentMethodSelector
-                paymentMethods={paymentMethods}
-                selectedId={selectedPaymentMethodId}
-                onSelect={setSelectedPaymentMethodId}
-                customValue={customPaymentMethodText}
-                onCustomChange={setCustomPaymentMethodText}
-              />
-
-              {/* 5. Assign Employee (defaults to signed-in user, editable on their behalf) */}
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="assigned_staff"
-                  className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
-                >
-                  Empleado asignado
-                </label>
-                <div className="relative">
-                  <select
-                    id="assigned_staff"
-                    value={assignedStaffId}
-                    onChange={(e) => setAssignedStaffId(e.target.value)}
-                    className="input !min-h-11 text-sm appearance-none pr-10 cursor-pointer"
-                  >
-                    {staffList.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.name} ({st.username})
-                        {st.id === currentStaff.id ? ' — Tú' : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-muted-foreground">
-                    ▼
-                  </div>
-                </div>
-              </div>
-
-              {/* 6. Single searchable dropdown to select the client */}
+              {/* Client first, so product sales get linked to a member */}
               <div className="flex flex-col gap-1.5" ref={clientDropdownRef}>
                 <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Cliente (Opcional)
+                  Miembro que compra
                 </span>
                 <div className="relative">
                   <button
@@ -1668,6 +1530,143 @@ export function SalesView({
                       </div>
                     </div>
                   )}
+                </div>
+                {!selectedMemberId && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Si quien compra es miembro, selecciónalo para que la venta quede en su cuenta.
+                  </p>
+                )}
+              </div>
+
+              {/* 1. Toggle Pagada / A Crédito */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Estado de la venta
+                </span>
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-black/40 border border-border">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentStatus('paid')}
+                    className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      paymentStatus === 'paid'
+                        ? 'bg-success text-white shadow'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <span>✓ Pagada</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentStatus('credit')}
+                    className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      paymentStatus === 'credit'
+                        ? 'bg-warning text-black shadow'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <span>A Crédito</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Current Date by default */}
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="sale_date" className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Fecha de la venta
+                </label>
+                <input
+                  id="sale_date"
+                  type="date"
+                  required
+                  value={saleDateYMD}
+                  onChange={(e) => setSaleDateYMD(e.target.value)}
+                  className="input !min-h-11 text-sm"
+                />
+              </div>
+
+              {/* 3. Amount of payments: 1, 2, 3, 4, 5, 6, Otro (input text) */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Cantidad de pagos
+                </span>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {PRESET_INSTALLMENTS.map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setInstallmentPreset(num)}
+                      className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        installmentPreset === num
+                          ? 'bg-accent text-white border-accent'
+                          : 'bg-surface border-border text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setInstallmentPreset('other')}
+                    className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      installmentPreset === 'other'
+                        ? 'bg-accent text-white border-accent'
+                        : 'bg-surface border-border text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Otro
+                  </button>
+                </div>
+
+                {installmentPreset === 'other' && (
+                  <div className="mt-1">
+                    <input
+                      type="number"
+                      min="1"
+                      max="120"
+                      value={customInstallmentsStr}
+                      onChange={(e) => setCustomInstallmentsStr(e.target.value)}
+                      placeholder="Ingresa el número de pagos..."
+                      className="input !min-h-10 text-sm"
+                      required
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Method of payment (1-click cards with icon above label, from payment_methods table) */}
+              <PaymentMethodSelector
+                paymentMethods={paymentMethods}
+                selectedId={selectedPaymentMethodId}
+                onSelect={setSelectedPaymentMethodId}
+                customValue={customPaymentMethodText}
+                onCustomChange={setCustomPaymentMethodText}
+              />
+
+              {/* 5. Assign Employee (defaults to signed-in user, editable on their behalf) */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="assigned_staff"
+                  className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                >
+                  Empleado asignado
+                </label>
+                <div className="relative">
+                  <select
+                    id="assigned_staff"
+                    value={assignedStaffId}
+                    onChange={(e) => setAssignedStaffId(e.target.value)}
+                    className="input !min-h-11 text-sm appearance-none pr-10 cursor-pointer"
+                  >
+                    {staffList.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} ({st.username})
+                        {st.id === currentStaff.id ? ' — Tú' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-muted-foreground">
+                    ▼
+                  </div>
                 </div>
               </div>
 

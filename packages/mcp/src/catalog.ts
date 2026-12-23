@@ -26,8 +26,8 @@ export const TABLES: Record<string, TableDef> = {
     orderBy: 'created_at',
   },
   member_plans: {
-    description: 'A plan purchased by a member. visits_remaining = visits_purchased - visits_used. starts_at/expiration_date are calendar days stored at UTC midnight.',
-    columns: ['id', 'member_id', 'plan_id', 'visits_purchased', 'visits_used', 'starts_at', 'expiration_date', 'status', 'created_at', 'updated_at', 'created_by', 'updated_by'],
+    description: 'A plan purchased by a member. visits_remaining = visits_purchased - visits_used. starts_at/expiration_date are calendar days stored at UTC midnight. list_price/discount_amount/amount_charged in C$ (NULL on plans bought before 2026-12-23: use transactions.amount_paid).',
+    columns: ['id', 'member_id', 'plan_id', 'visits_purchased', 'visits_used', 'starts_at', 'expiration_date', 'status', 'list_price', 'discount_amount', 'amount_charged', 'created_at', 'updated_at', 'created_by', 'updated_by'],
     orderBy: 'created_at',
   },
   attendances: {
@@ -62,13 +62,13 @@ export const TABLES: Record<string, TableDef> = {
     orderBy: 'sort_order',
   },
   sales: {
-    description: 'POS sales header. total in C$. payment_status: paid | credit.',
-    columns: ['id', 'sale_type', 'sale_date', 'payment_status', 'installments_count', 'payment_method_id', 'custom_payment_method', 'assigned_staff_id', 'member_id', 'subtotal', 'discount', 'total', 'receipt_name', 'receipt_details', 'deleted', ...audit],
+    description: 'POS sales header. total in C$. payment_status: paid | credit. member_id = member who bought; member_plan_id = plan paid by the sale.',
+    columns: ['id', 'sale_type', 'sale_date', 'payment_status', 'installments_count', 'payment_method_id', 'custom_payment_method', 'assigned_staff_id', 'member_id', 'member_plan_id', 'subtotal', 'discount', 'total', 'receipt_name', 'receipt_details', 'deleted', ...audit],
     softDelete: true,
     orderBy: 'sale_date',
   },
   sale_items: {
-    description: 'Line items of a sale (unit_cost enables profit analysis).',
+    description: 'Line items of a sale (unit_cost enables profit analysis). The member is on sales.member_id, via sale_id.',
     columns: ['id', 'sale_id', 'product_id', 'product_name', 'quantity', 'unit_price', 'unit_cost', 'subtotal', 'created_at'],
     orderBy: 'created_at',
   },

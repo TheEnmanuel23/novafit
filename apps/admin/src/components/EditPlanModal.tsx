@@ -174,6 +174,25 @@ function EditPlanDialog({
                 </div>
               </div>
 
+              {memberPlan.amount_charged != null && (
+                <div className="input-group">
+                  <label className="input-label text-xs" htmlFor="amount_charged">Monto Cobrado (C$)</label>
+                  <input
+                    id="amount_charged"
+                    name="amount_charged"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    defaultValue={memberPlan.amount_charged}
+                    className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl text-sm tabular-nums"
+                    required
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Precio de lista: C${Number(memberPlan.list_price ?? 0).toLocaleString('es-NI')}. Si registraste la venta junto con el plan, corrige la venta en Balance y este monto se actualiza solo.
+                  </p>
+                </div>
+              )}
+
               <div className="input-group">
                 <label className="input-label text-xs" htmlFor="status">Estado del Plan</label>
                 <div className="relative">

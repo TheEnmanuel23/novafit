@@ -93,6 +93,7 @@ export async function registerPlanSale(
   params: {
     request: PlanSaleRequest
     memberId: string
+    memberPlanId: string
     memberName: string
     planId: string
     visits: number
@@ -122,6 +123,7 @@ export async function registerPlanSale(
     customPaymentMethod: params.request.customPaymentMethod || undefined,
     assignedStaffId: staff.id,
     memberId: params.memberId,
+    memberPlanId: params.memberPlanId,
     discount: 0,
     promotionId: params.promotionId || null,
     receiptName: params.memberName,

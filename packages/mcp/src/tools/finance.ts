@@ -17,6 +17,11 @@ function bump(map: Record<string, { count: number; total: number }>, key: string
   e.total = round2(e.total + amount)
 }
 
+/** C$ actually charged for a plan purchase; older plans only have the amount on their transaction. */
+function chargedAmount(tx: Record<string, any>): number {
+  return Number(tx['member_plan']?.amount_charged ?? tx['amount_paid'])
+}
+
 export function registerFinance(server: McpServer, db: Db) {
   server.registerTool(
     'get_sales_summary',
@@ -69,7 +74,7 @@ export function registerFinance(server: McpServer, db: Db) {
     'get_plan_revenue_summary',
     {
       title: 'Plan sales (memberships) summary',
-      description: 'Membership purchases/recharges for a date range (C$): income and count per plan, per day, and new vs returning members.',
+      description: 'Membership purchases/recharges for a date range (C$): income actually charged, discounts and count per plan and per day. Plans bought before amounts were recorded use the amount on their transaction.',
       inputSchema: { ...rangeShape },
       annotations: { readOnlyHint: true },
     },
@@ -77,20 +82,20 @@ export function registerFinance(server: McpServer, db: Db) {
       const r = resolveRange(a.from, a.to)
       const rows = await fetchAll<Record<string, any>>((f, t) =>
         db().from('transactions')
-          .select('created_at, member_id, amount_paid, visits_added, plan:plans(description, key)')
+          .select('created_at, member_id, amount_paid, visits_added, plan:plans(description, key), member_plan:member_plans!member_plan_id(amount_charged, discount_amount)')
           .gte('created_at', r.startISO).lte('created_at', r.endISO).order('created_at').range(f, t) as any
       )
       const perPlan: Record<string, { count: number; total: number }> = {}
       const perDay: typeof perPlan = {}
-      let total = 0
+      let total = 0, discounts = 0
       for (const x of rows) {
-        const amt = Number(x['amount_paid']); total += amt
+        const amt = chargedAmount(x); total += amt; discounts += Number(x['member_plan']?.discount_amount ?? 0)
         bump(perPlan, x['plan']?.description ?? 'Desconocido', amt)
         bump(perDay, managuaDay(x['created_at']), amt)
       }
       return {
         currency: 'C$', range: { from: r.from, to: r.to },
-        purchases: rows.length, total_income: round2(total),
+        purchases: rows.length, total_income: round2(total), discounts: round2(discounts),
         unique_members: new Set(rows.map((x) => x['member_id'])).size,
         per_plan: perPlan, per_day: perDay,
       }
@@ -137,7 +142,7 @@ export function registerFinance(server: McpServer, db: Db) {
     'get_profit_and_loss',
     {
       title: 'Profit & loss',
-      description: 'Simple P&L for a date range (C$): membership income + product sales − expenses. Credit sales/expenses are shown separately so cash view and accrual view can both be read.',
+      description: 'Simple P&L for a date range (C$): membership income + other sales − expenses. Sales that paid for a plan count once, as membership. Credit sales/expenses are shown separately so cash view and accrual view can both be read.',
       inputSchema: { ...rangeShape },
       annotations: { readOnlyHint: true },
     },
@@ -145,12 +150,12 @@ export function registerFinance(server: McpServer, db: Db) {
       const r = resolveRange(a.from, a.to)
       const client = db()
       const [tx, sales, exp] = await Promise.all([
-        fetchAll<any>((f, t) => client.from('transactions').select('amount_paid').gte('created_at', r.startISO).lte('created_at', r.endISO).range(f, t) as any),
-        fetchAll<any>((f, t) => client.from('sales').select('total, payment_status').eq('deleted', false).gte('sale_date', r.startISO).lte('sale_date', r.endISO).range(f, t) as any),
+        fetchAll<any>((f, t) => client.from('transactions').select('amount_paid, member_plan:member_plans!member_plan_id(amount_charged)').gte('created_at', r.startISO).lte('created_at', r.endISO).range(f, t) as any),
+        fetchAll<any>((f, t) => client.from('sales').select('total, payment_status').eq('deleted', false).is('member_plan_id', null).gte('sale_date', r.startISO).lte('sale_date', r.endISO).range(f, t) as any),
         fetchAll<any>((f, t) => client.from('expenses').select('total, payment_status').eq('deleted', false).gte('expense_date', r.startISO).lte('expense_date', r.endISO).range(f, t) as any),
       ])
       const sum = (xs: any[], k: string, status?: string) => xs.filter((x) => !status || x.payment_status === status).reduce((n, x) => n + Number(x[k]), 0)
-      const membership = sum(tx, 'amount_paid')
+      const membership = tx.reduce((n, x) => n + chargedAmount(x), 0)
       const salesPaid = sum(sales, 'total', 'paid'), salesCredit = sum(sales, 'total', 'credit')
       const expPaid = sum(exp, 'total', 'paid'), expCredit = sum(exp, 'total', 'credit')
       return {

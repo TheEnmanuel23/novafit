@@ -6,6 +6,7 @@ import { es } from 'date-fns/locale'
 import type { PaymentMethod, Plan, Promotion } from '@novafit/types'
 import { getTodayYYYYMMDD, toPeriodYYYYMMDD } from '@novafit/supabase/src/utils/date'
 import { computePromotionDiscount, formatPromotionDiscount } from '@novafit/supabase/src/utils/promotion'
+import { computePlanAmounts } from '@novafit/supabase/src/utils/plan-price'
 import { PaymentMethodSelector } from './PaymentMethodSelector'
 
 type PlanAssignmentFieldsProps = {
@@ -85,6 +86,15 @@ export function PlanAssignmentFields({
   } catch {
     // ignore
   }
+
+  const planAmounts = selectedPlanId
+    ? computePlanAmounts(plans.find((p) => p.id === selectedPlanId) ?? { price: 0 }, {
+        visits: customVisits,
+        price: customPrice,
+        promotionDiscount,
+      })
+    : null
+  const priceCut = planAmounts ? planAmounts.listPrice - planAmounts.amountCharged - promotionDiscount : 0
 
   let projectedBalance = 0
   let projectedStartStr = ''
@@ -316,6 +326,9 @@ export function PlanAssignmentFields({
                     className="input bg-black/40 border-white/10 focus:border-accent focus:bg-black/60 rounded-xl text-sm"
                     required
                   />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    Escribe lo que paga el cliente. Si aplicas una promoción abajo, deja el precio normal.
+                  </p>
                 </div>
 
                 <div className="input-group">
@@ -399,6 +412,12 @@ export function PlanAssignmentFields({
               <span className="text-accent/80 font-medium">Nueva Fecha Expiración:</span>
               <span className="font-bold text-accent">{projectedExpirationStr || 'N/A'}</span>
             </div>
+            {priceCut > 0 && (
+              <div className="flex justify-between items-center text-sm border-t border-accent/10 pt-2 mt-1">
+                <span className="text-muted-foreground">Descuento sobre precio de lista:</span>
+                <span className="font-medium text-warning tabular-nums">-C${priceCut.toLocaleString('es-NI')}</span>
+              </div>
+            )}
             {selectedPromotion && (
               <>
                 <div className="flex justify-between items-center text-sm border-t border-accent/10 pt-2 mt-1">

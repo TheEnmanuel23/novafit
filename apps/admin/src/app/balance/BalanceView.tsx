@@ -14,6 +14,7 @@ import type {
   SaleWithDetails,
 } from '@novafit/types'
 import { APP_TIMEZONE, toTimezoneYYYYMMDD } from '@novafit/supabase/src/utils/date'
+import { matchesClientSearch } from '@novafit/supabase/src/utils/member-duplicates'
 import {
   markSaleAsPaidAction,
   updateSaleAction,
@@ -519,14 +520,7 @@ export function BalanceView({
   }, [clients, editMemberId, selectedSaleDetail])
 
   const editFilteredClients = useMemo(() => {
-    const q = editClientSearch.trim().toLowerCase()
-    if (!q) return clients
-    return clients.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.username.toLowerCase().includes(q) ||
-        (c.phone || '').toLowerCase().includes(q)
-    )
+    return clients.filter((c) => matchesClientSearch(c, editClientSearch))
   }, [clients, editClientSearch])
 
   const editSelectedPaymentMethod = paymentMethods.find(
