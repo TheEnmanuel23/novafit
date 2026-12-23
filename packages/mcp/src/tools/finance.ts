@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { getDb, fetchAll } from '../db.js'
-import { safe, round2, resolveRange } from '../util.js'
+import { fetchAll, type Db } from '../db'
+import { safe, round2, resolveRange } from '../util'
 
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
 const rangeShape = {
@@ -17,7 +17,7 @@ function bump(map: Record<string, { count: number; total: number }>, key: string
   e.total = round2(e.total + amount)
 }
 
-export function registerFinance(server: McpServer) {
+export function registerFinance(server: McpServer, db: Db) {
   server.registerTool(
     'get_sales_summary',
     {
@@ -30,7 +30,7 @@ export function registerFinance(server: McpServer) {
     safe(async (a) => {
       const r = resolveRange(a.from, a.to)
       const sales = await fetchAll<Record<string, any>>((f, t) =>
-        getDb().from('sales')
+        db().from('sales')
           .select('id, sale_date, total, discount, payment_status, payment_method:payment_methods(name), staff:staff!assigned_staff_id(name), items:sale_items(product_name, quantity, unit_price, unit_cost, subtotal)')
           .eq('deleted', false).gte('sale_date', r.startISO).lte('sale_date', r.endISO).order('sale_date').range(f, t) as any
       )
@@ -76,7 +76,7 @@ export function registerFinance(server: McpServer) {
     safe(async (a) => {
       const r = resolveRange(a.from, a.to)
       const rows = await fetchAll<Record<string, any>>((f, t) =>
-        getDb().from('transactions')
+        db().from('transactions')
           .select('created_at, member_id, amount_paid, visits_added, plan:plans(description, key)')
           .gte('created_at', r.startISO).lte('created_at', r.endISO).order('created_at').range(f, t) as any
       )
@@ -108,7 +108,7 @@ export function registerFinance(server: McpServer) {
     safe(async (a) => {
       const r = resolveRange(a.from, a.to)
       const rows = await fetchAll<Record<string, any>>((f, t) =>
-        getDb().from('expenses')
+        db().from('expenses')
           .select('expense_date, concept, total, payment_status, category:expense_categories(name), payment_method:payment_methods(name)')
           .eq('deleted', false).gte('expense_date', r.startISO).lte('expense_date', r.endISO).order('expense_date').range(f, t) as any
       )
@@ -143,11 +143,11 @@ export function registerFinance(server: McpServer) {
     },
     safe(async (a) => {
       const r = resolveRange(a.from, a.to)
-      const db = getDb()
+      const client = db()
       const [tx, sales, exp] = await Promise.all([
-        fetchAll<any>((f, t) => db.from('transactions').select('amount_paid').gte('created_at', r.startISO).lte('created_at', r.endISO).range(f, t) as any),
-        fetchAll<any>((f, t) => db.from('sales').select('total, payment_status').eq('deleted', false).gte('sale_date', r.startISO).lte('sale_date', r.endISO).range(f, t) as any),
-        fetchAll<any>((f, t) => db.from('expenses').select('total, payment_status').eq('deleted', false).gte('expense_date', r.startISO).lte('expense_date', r.endISO).range(f, t) as any),
+        fetchAll<any>((f, t) => client.from('transactions').select('amount_paid').gte('created_at', r.startISO).lte('created_at', r.endISO).range(f, t) as any),
+        fetchAll<any>((f, t) => client.from('sales').select('total, payment_status').eq('deleted', false).gte('sale_date', r.startISO).lte('sale_date', r.endISO).range(f, t) as any),
+        fetchAll<any>((f, t) => client.from('expenses').select('total, payment_status').eq('deleted', false).gte('expense_date', r.startISO).lte('expense_date', r.endISO).range(f, t) as any),
       ])
       const sum = (xs: any[], k: string, status?: string) => xs.filter((x) => !status || x.payment_status === status).reduce((n, x) => n + Number(x[k]), 0)
       const membership = sum(tx, 'amount_paid')
@@ -173,7 +173,7 @@ export function registerFinance(server: McpServer) {
     },
     safe(async (a) => {
       const r = resolveRange(a.from, a.to)
-      let q = getDb().from('cash_register_sessions')
+      let q = db().from('cash_register_sessions')
         .select('id, status, opening_amount, cash_sales_total, other_sales_total, total_sales, cash_expenses_total, other_expenses_total, total_expenses, expected_cash_amount, counted_cash_amount, difference_amount, notes, opened_at, closed_at, opened_staff:staff!opened_by(name), closed_staff:staff!closed_by(name)')
         .gte('opened_at', r.startISO).lte('opened_at', r.endISO).order('opened_at', { ascending: false }).limit(500)
       if (a.status) q = q.eq('status', a.status)

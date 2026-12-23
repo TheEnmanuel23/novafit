@@ -2,8 +2,17 @@ import { getManaguaDayRange, getTodayYYYYMMDD } from '@novafit/supabase/src/util
 
 export type ToolResult = { content: { type: 'text'; text: string }[]; isError?: boolean }
 
+/** Hard cap so one broad query can't flood the model's context (or a serverless response). */
+const MAX_RESULT_CHARS = 200_000
+
 export function ok(data: unknown): ToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] }
+  let text = JSON.stringify(data, null, 1)
+  if (text.length > MAX_RESULT_CHARS) {
+    text =
+      text.slice(0, MAX_RESULT_CHARS) +
+      `\n… [truncated: result exceeded ${MAX_RESULT_CHARS} characters. Narrow the date range or filters, or lower the limit.]`
+  }
+  return { content: [{ type: 'text', text }] }
 }
 
 export function fail(err: unknown): ToolResult {

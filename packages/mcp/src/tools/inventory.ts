@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { getDb, fetchAll } from '../db.js'
-import { safe, round2 } from '../util.js'
+import { fetchAll, type Db } from '../db'
+import { safe, round2 } from '../util'
 
-export function registerInventory(server: McpServer) {
+export function registerInventory(server: McpServer, db: Db) {
   server.registerTool(
     'get_inventory',
     {
@@ -20,7 +20,7 @@ export function registerInventory(server: McpServer) {
     },
     safe(async (a) => {
       const rows = await fetchAll<Record<string, any>>((f, t) =>
-        getDb()
+        db()
           .from('products')
           .select('id, name, sku, barcode, price, cost, quantity_available, low_stock_threshold, unit, show_in_catalog, category:product_categories(name)')
           .eq('deleted', false).order('name').range(f, t) as any

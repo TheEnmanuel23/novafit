@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { getDb } from '../db.js'
-import { TABLES, TABLE_NAMES } from '../catalog.js'
-import { safe } from '../util.js'
+import type { Db } from '../db'
+import { TABLES, TABLE_NAMES } from '../catalog'
+import { safe } from '../util'
 
 const filterSchema = z.object({
   column: z.string(),
@@ -13,7 +13,7 @@ const filterSchema = z.object({
     .describe('Omit for is_null / not_null. Array for "in". Use % wildcards with like/ilike.'),
 })
 
-export function registerGeneric(server: McpServer) {
+export function registerGeneric(server: McpServer, db: Db) {
   server.registerTool(
     'list_tables',
     {
@@ -63,7 +63,7 @@ export function registerGeneric(server: McpServer) {
       }
 
       const cols = (a.columns?.length ? a.columns : def.columns).map(check)
-      let q = getDb().from(a.table).select(cols.join(','))
+      let q = db().from(a.table).select(cols.join(','))
       if (def.softDelete && !a.include_deleted) q = q.eq('deleted', false)
 
       for (const f of a.filters ?? []) {

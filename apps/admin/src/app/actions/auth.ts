@@ -3,6 +3,7 @@
 import { createServerClient, createServiceClient } from '@novafit/supabase/src/server'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
+import { safeNextPath } from '@/lib/safe-next'
 
 export async function signIn(formData: FormData) {
   const identifier = formData.get('identifier') as string
@@ -60,7 +61,7 @@ export async function signIn(formData: FormData) {
 
   // Redirect to dashboard on success
   console.info(`[AuthAction:signIn] Sign in successful for: ${email}`)
-  redirect('/dashboard')
+  redirect(safeNextPath(formData.get('next')) ?? '/dashboard')
 }
 
 export async function signOut() {
@@ -86,7 +87,7 @@ export async function signOut() {
   redirect('/login')
 }
 
-export async function sendResetPasswordEmail(prevState: any, formData: FormData) {
+export async function sendResetPasswordEmail(prevState: unknown, formData: FormData) {
   const email = formData.get('email') as string
   console.info(`[AuthAction:sendResetPasswordEmail] Attempting reset for: ${email}`)
   if (!email) {
@@ -111,7 +112,7 @@ export async function sendResetPasswordEmail(prevState: any, formData: FormData)
   return { success: true }
 }
 
-export async function updateUserPassword(prevState: any, formData: FormData) {
+export async function updateUserPassword(prevState: unknown, formData: FormData) {
   console.info(`[AuthAction:updateUserPassword] Attempting to update password`)
   const password = formData.get('password') as string
   const confirmPassword = formData.get('confirmPassword') as string
